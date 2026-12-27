@@ -9,6 +9,7 @@ import random
 from datetime import datetime, timedelta
 import json
 import os
+from project_paths import ORACLE_EXPORTS_DIR, resolve_project_path
 
 class MockOracle:
     """Simule une connexion Oracle et génère des données test"""
@@ -248,8 +249,9 @@ class MockOracle:
             action=random.choice(['LOGIN', 'LOGOUT', 'UPDATE', 'DELETE'])
         )
     
-    def export_to_csv(self, output_dir='data/oracle_exports'):
+    def export_to_csv(self, output_dir=None):
         """Export toutes les données en CSV"""
+        output_dir = resolve_project_path(output_dir or ORACLE_EXPORTS_DIR)
         os.makedirs(output_dir, exist_ok=True)
         
         print(f"\n📁 Export des données vers {output_dir}/")

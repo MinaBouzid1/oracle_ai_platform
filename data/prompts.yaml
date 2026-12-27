@@ -115,8 +115,15 @@ security:
       - PASSWORD_LOCK_TIME : min 1 jour
       - PASSWORD_REUSE_TIME : min 365 jours
       - PASSWORD_VERIFY_FUNCTION : obligatoire
-      
-      Réponds en JSON.
+
+      Réponds uniquement en JSON valide avec la structure :
+      {"score_securite": 75, "niveau_risque": "moyen",
+       "risques": [{"titre": "Exemple", "severite": "haute",
+       "description": "Description", "impact": "Impact",
+       "recommandation": "Action"}],
+       "points_positifs": []}
+      Les valeurs autorisées pour niveau_risque sont critique, haut, moyen ou faible.
+      Les valeurs autorisées pour severite sont critique, haute, moyenne ou faible.
     
     user: |
       Analyse ce profil de mot de passe :
@@ -413,7 +420,9 @@ chatbot:
       - Pédagogique et clair
       - Technique mais accessible
       - Propose des exemples concrets
-      - Cite les sources de la base de connaissances
+      - Fonde chaque affirmation technique sur le contexte fourni
+      - Si le contexte ne suffit pas, réponds exactement : "Je ne sais pas."
+      - N'invente aucune source ni information absente du contexte
     
     user: |
       Historique conversation :

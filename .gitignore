@@ -1,0 +1,15 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Generated local databases and exports
+**/chroma_db/
+data/oracle_exports/
+data/synthetic_data/
+src/data/

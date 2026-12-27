@@ -13,6 +13,8 @@ from loguru import logger
 import sys
 import time
 import re
+import math
+from project_paths import DATA_DIR, resolve_project_path
 
 logger.remove()
 logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <8}</level> | {message}")
@@ -23,20 +25,23 @@ load_dotenv()
 class LLMEngine:
     """Moteur LLM unifié pour la plateforme Oracle"""
     
-    def __init__(self, prompts_file='data/prompts.yaml'):
+    def __init__(self, prompts_file=None, client=None):
         """
         Args:
             prompts_file: Chemin vers le fichier YAML de prompts
         """
         self.provider = os.getenv('LLM_PROVIDER', 'groq').lower()
-        self.prompts = self._load_prompts(prompts_file)
-        self.client = None
+        self.prompts = self._load_prompts(
+            resolve_project_path(prompts_file or DATA_DIR / 'prompts.yaml')
+        )
+        self.client = client
         self.model = None
         self.max_retries = 3
         self.retry_delay = 2
         
         logger.info(f"🚀 Initialisation LLM Engine (provider: {self.provider})")
-        self._init_client()
+        if self.client is None:
+            self._init_client()
     
     def _load_prompts(self, prompts_file: str) -> Dict:
         """Charge le fichier de prompts YAML"""
@@ -250,102 +255,214 @@ class LLMEngine:
         return result
     
     def _parse_json_response(self, response: str) -> Dict:
-        """Parse JSON avec gestion markdown et extraction regex"""
-        # Étape 1 : Nettoyage de base
-        response = response.strip()
-        
-        # Étape 2 : Supprimer le texte avant le JSON (très important pour Mistral)
-        # Chercher le premier {
-        json_start = response.find('{')
-        if json_start > 0:
-            # Il y a du texte avant, on le supprime
-            response = response[json_start:]
-        
-        # Étape 3 : Supprimer markdown code fences
-        if '```' in response:
-            # Extraire tout ce qui est entre ```json et ```
-            json_match = re.search(r'```(?:json)?\s*(\{.*?\})\s*```', response, re.DOTALL)
-            if json_match:
-                response = json_match.group(1)
-            else:
-                # Supprimer juste les ```
-                response = response.replace('```json', '').replace('```', '')
-        
-        response = response.strip()
-        
-        # Étape 4 : Tentative parsing direct
+        """Parse uniquement un objet JSON valide, éventuellement entouré de fences."""
+        candidate = response.strip()
+        fenced = re.fullmatch(
+            r"```(?:json)?\s*(.*?)\s*```",
+            candidate,
+            flags=re.IGNORECASE | re.DOTALL,
+        )
+        if fenced:
+            candidate = fenced.group(1).strip()
+
+        json_start = candidate.find("{")
+        if json_start < 0:
+            raise ValueError("La réponse du LLM ne contient pas d'objet JSON.")
+
         try:
-            return json.loads(response)
-        except json.JSONDecodeError as e:
-            logger.debug(f"Parsing direct échoué : {e}")
-            logger.debug(f"JSON nettoyé : {response[:500]}...")
-        
-        # Étape 5 : Extraire avec regex (chercher {...})
-        try:
-            # Trouver le JSON entre accolades
-            json_pattern = r'\{[^{}]*(?:\{[^{}]*\}[^{}]*)*\}'
-            matches = re.findall(json_pattern, response, re.DOTALL)
-            
-            if matches:
-                # Prendre le plus long (probablement le JSON complet)
-                longest = max(matches, key=len)
-                return json.loads(longest)
-        except json.JSONDecodeError:
-            logger.debug("Extraction regex échouée")
-        
-        # Étape 6 : Nettoyage agressif
-        try:
-            # Supprimer virgules traînantes
-            cleaned = re.sub(r',(\s*[}\]])', r'\1', response)
-            
-            # Supprimer commentaires
-            cleaned = re.sub(r'//.*?\n', '\n', cleaned)
-            cleaned = re.sub(r'/\*.*?\*/', '', cleaned, flags=re.DOTALL)
-            
-            return json.loads(cleaned)
-        except json.JSONDecodeError:
-            pass
-        
-        # Étape 7 : Extraction partielle par regex
-        logger.warning("⚠️  Utilisation du mode dégradé (extraction champs individuels)")
-        
-        result = {}
-        
-        # Extraire les strings
-        for match in re.finditer(r'"([^"]+)"\s*:\s*"([^"]*)"', response):
-            key, value = match.groups()
-            if key not in result:
-                result[key] = value
-        
-        # Extraire les nombres
-        for match in re.finditer(r'"([^"]+)"\s*:\s*(\d+(?:\.\d+)?)', response):
-            key, value = match.groups()
-            if key not in result:
-                result[key] = float(value) if '.' in value else int(value)
-        
-        # Extraire objets simples
-        for match in re.finditer(r'"([^"]+)"\s*:\s*\{([^{}]+)\}', response):
-            key, obj = match.groups()
-            if key not in result:
-                # Parser l'objet imbriqué
-                obj_dict = {}
-                for inner_match in re.finditer(r'"([^"]+)"\s*:\s*"([^"]*)"', obj):
-                    k, v = inner_match.groups()
-                    obj_dict[k] = v
-                result[key] = obj_dict if obj_dict else {"raw": obj}
-        
-        if result:
-            logger.info(f"✅ Extraction partielle : {len(result)} champs")
-            return result
-        
-        # Étape 8 : Échec total
-        logger.error("❌ Échec complet parsing JSON")
-        logger.debug(f"Réponse brute : {response[:1000]}")
-        
-        return {
-            "error": "Échec parsing JSON",
-            "raw_response": response[:1000]
-        }
+            result, parsed_length = json.JSONDecoder().raw_decode(
+                candidate[json_start:]
+            )
+        except json.JSONDecodeError as error:
+            logger.error("La réponse du LLM contient un JSON invalide.")
+            raise ValueError("La réponse du LLM contient un JSON invalide.") from error
+
+        if candidate[json_start + parsed_length:].strip():
+            raise ValueError(
+                "La réponse du LLM contient du texte après l'objet JSON."
+            )
+        if not isinstance(result, dict):
+            raise ValueError("La réponse JSON du LLM doit être un objet.")
+        return result
+
+    @staticmethod
+    def _validate_security_response(result: Dict, config_type: str) -> Dict:
+        required = ("score_securite", "niveau_risque", "risques", "points_positifs")
+        missing = [field for field in required if field not in result]
+        if missing:
+            raise ValueError(
+                f"Réponse de sécurité invalide ({config_type}) : "
+                f"champs absents {', '.join(missing)}."
+            )
+
+        score = result["score_securite"]
+        if (
+            isinstance(score, bool)
+            or not isinstance(score, (int, float))
+            or not math.isfinite(score)
+            or not 0 <= score <= 100
+        ):
+            raise ValueError(
+                f"Réponse de sécurité invalide ({config_type}) : "
+                "score_securite doit être un nombre entre 0 et 100."
+            )
+        if not isinstance(result["niveau_risque"], str) or result[
+            "niveau_risque"
+        ] not in {"critique", "haut", "moyen", "faible"}:
+            raise ValueError(
+                f"Réponse de sécurité invalide ({config_type}) : "
+                "niveau_risque inconnu."
+            )
+        if not isinstance(result["risques"], list) or not all(
+            isinstance(risk, dict) for risk in result["risques"]
+        ):
+            raise ValueError(
+                f"Réponse de sécurité invalide ({config_type}) : "
+                "risques doit être une liste d'objets."
+            )
+        if not isinstance(result["points_positifs"], list) or not all(
+            isinstance(point, str) for point in result["points_positifs"]
+        ):
+            raise ValueError(
+                f"Réponse de sécurité invalide ({config_type}) : "
+                "points_positifs doit être une liste de textes."
+            )
+
+        required_risk_fields = ("titre", "severite", "description", "recommandation")
+        allowed_severities = {"critique", "haute", "moyenne", "faible"}
+        for index, risk in enumerate(result["risques"]):
+            for field in required_risk_fields:
+                if not isinstance(risk.get(field), str) or not risk[field].strip():
+                    raise ValueError(
+                        f"Réponse de sécurité invalide ({config_type}) : "
+                        f"risques[{index}].{field} est absent ou invalide."
+                    )
+            if risk["severite"] not in allowed_severities:
+                raise ValueError(
+                    f"Réponse de sécurité invalide ({config_type}) : "
+                    f"risques[{index}].severite inconnue."
+                )
+        return result
+
+    @staticmethod
+    def _validate_query_response(result: Dict) -> Dict:
+        if not isinstance(result.get("resume"), str) or not result["resume"].strip():
+            raise ValueError("Réponse d'optimisation invalide : resume absent.")
+        expensive_points = result.get("points_couteux")
+        if not isinstance(expensive_points, list) or not all(
+            isinstance(point, dict) for point in expensive_points
+        ):
+            raise ValueError(
+                "Réponse d'optimisation invalide : points_couteux doit être une liste."
+            )
+        for index, point in enumerate(expensive_points):
+            if not all(
+                isinstance(point.get(field), str)
+                for field in ("operation", "cout", "explication")
+            ):
+                raise ValueError(
+                    f"Réponse d'optimisation invalide : "
+                    f"points_couteux[{index}] incomplet."
+                )
+        optimisations = result.get("optimisations")
+        if not isinstance(optimisations, list) or not all(
+            isinstance(item, dict) for item in optimisations
+        ):
+            raise ValueError(
+                "Réponse d'optimisation invalide : optimisations doit être une liste."
+            )
+        required_fields = (
+            "titre",
+            "priorite",
+            "description",
+            "implementation",
+            "gain_estime",
+        )
+        allowed_priorities = {"haute", "moyenne", "faible"}
+        for index, item in enumerate(optimisations):
+            for field in required_fields:
+                if not isinstance(item.get(field), str):
+                    raise ValueError(
+                        f"Réponse d'optimisation invalide : "
+                        f"optimisations[{index}].{field} doit être un texte."
+                    )
+            if item["priorite"] not in allowed_priorities:
+                raise ValueError(
+                    f"Réponse d'optimisation invalide : "
+                    f"optimisations[{index}].priorite inconnue."
+                )
+        if not isinstance(result.get("metriques_cibles"), dict):
+            raise ValueError(
+                "Réponse d'optimisation invalide : metriques_cibles absent."
+            )
+        return result
+
+    @staticmethod
+    def _validate_anomaly_response(result: Dict) -> Dict:
+        if not isinstance(result.get("classification"), str) or result[
+            "classification"
+        ] not in {"normal", "suspect", "critique"}:
+            raise ValueError("Réponse d'anomalie invalide : classification inconnue.")
+        confidence = result.get("confiance")
+        severity = result.get("severite")
+        if (
+            isinstance(confidence, bool)
+            or not isinstance(confidence, (int, float))
+            or not math.isfinite(confidence)
+            or not 0 <= confidence <= 100
+        ):
+            raise ValueError("Réponse d'anomalie invalide : confiance hors limites.")
+        if (
+            isinstance(severity, bool)
+            or not isinstance(severity, int)
+            or not 1 <= severity <= 10
+        ):
+            raise ValueError("Réponse d'anomalie invalide : severite hors limites.")
+        if not isinstance(result.get("justification"), str):
+            raise ValueError("Réponse d'anomalie invalide : justification absente.")
+        if result.get("type_anomalie") is not None and not isinstance(
+            result["type_anomalie"], str
+        ):
+            raise ValueError("Réponse d'anomalie invalide : type_anomalie invalide.")
+        if not isinstance(result.get("actions_recommandees"), list) or not all(
+            isinstance(action, str) for action in result["actions_recommandees"]
+        ):
+            raise ValueError(
+                "Réponse d'anomalie invalide : actions_recommandees doit être une liste."
+            )
+        return result
+
+    @staticmethod
+    def _validate_backup_response(result: Dict) -> Dict:
+        string_fields = (
+            "strategie_recommandee",
+            "type_backup",
+            "retention",
+            "stockage",
+            "script_rman",
+            "cout_estime",
+            "justification",
+        )
+        missing = [
+            field
+            for field in string_fields
+            if not isinstance(result.get(field), str)
+        ]
+        if missing:
+            raise ValueError(
+                f"Réponse de sauvegarde invalide : champs absents ou non textuels "
+                f"{', '.join(missing)}."
+            )
+        frequencies = result.get("frequence")
+        frequency_fields = ("complete", "incrementale", "archive_logs")
+        if not isinstance(frequencies, dict) or any(
+            not isinstance(frequencies.get(field), str)
+            for field in frequency_fields
+        ):
+            raise ValueError(
+                "Réponse de sauvegarde invalide : frequence incomplète."
+            )
+        return result
     
     def _extract_number(self, text: str, field: str) -> Optional[int]:
         """Extrait un nombre d'un champ JSON malformé"""
@@ -388,7 +505,7 @@ class LLMEngine:
             temperature=0.2
         )
         
-        return self._parse_json_response(response)
+        return self._validate_query_response(self._parse_json_response(response))
     
     def assess_security(self, config_data: Dict, config_type: str, context: str = "") -> Dict:
         """
@@ -410,9 +527,12 @@ class LLMEngine:
         else:
             data_str = str(config_data)
         
-        variables = {
-            f'{config_type}_data': data_str
-        }
+        data_variable = (
+            "profile_data"
+            if config_type == "profiles"
+            else f"{config_type}_data"
+        )
+        variables = {data_variable: data_str}
         
         response = self.generate(
             prompt_key,
@@ -421,7 +541,8 @@ class LLMEngine:
             temperature=0.1  # Très déterministe pour la sécurité
         )
         
-        return self._parse_json_response(response)
+        result = self._parse_json_response(response)
+        return self._validate_security_response(result, config_type)
     
     def detect_anomaly(self, log_entry: Dict, historical_context: str = "", rag_context: str = "") -> Dict:
         """
@@ -449,7 +570,9 @@ class LLMEngine:
             temperature=0.1
         )
         
-        return self._parse_json_response(response)
+        return self._validate_anomaly_response(
+            self._parse_json_response(response)
+        )
     
     def recommend_backup(self, requirements: Dict, context: str = "") -> Dict:
         """
@@ -468,7 +591,9 @@ class LLMEngine:
             temperature=0.2
         )
         
-        return self._parse_json_response(response)
+        return self._validate_backup_response(
+            self._parse_json_response(response)
+        )
     
     def guide_recovery(self, scenario: str, details: Dict, context: str = "") -> str:
         """
@@ -504,6 +629,9 @@ class LLMEngine:
         Returns:
             Réponse du chatbot
         """
+        if not context.strip():
+            return "Je ne sais pas : le contexte documentaire ne suffit pas pour répondre."
+
         # Formatter l'historique
         history_str = ""
         for msg in chat_history[-5:]:  # Garder seulement les 5 derniers messages

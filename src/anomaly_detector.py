@@ -13,6 +13,7 @@ import os
 
 from llm_engine import LLMEngine
 from rag_setup import OracleRAGSystem
+from project_paths import SYNTHETIC_DATA_DIR, resolve_project_path
 
 logger.remove()
 logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <8}</level> | {message}")
@@ -21,9 +22,9 @@ logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <
 class AnomalyDetector:
     """Détecteur d'anomalies dans les logs d'audit Oracle"""
     
-    def __init__(self):
-        self.llm = LLMEngine()
-        self.rag = OracleRAGSystem()
+    def __init__(self, llm=None, rag=None):
+        self.llm = llm if llm is not None else LLMEngine()
+        self.rag = rag if rag is not None else OracleRAGSystem()
         self.detection_results = []
         self.statistics = {
             'total_analyzed': 0,
@@ -54,6 +55,7 @@ class AnomalyDetector:
         logger.info("="*60)
         
         # Charger les logs
+        logs_file = str(resolve_project_path(logs_file))
         df = self._load_logs(logs_file)
         if df is None:
             return []
@@ -345,7 +347,7 @@ def main():
     detector = AnomalyDetector()
     
     # Analyser les logs synthétiques
-    logs_file = 'data/synthetic_data/audit_logs_synthetic.csv'
+    logs_file = SYNTHETIC_DATA_DIR / 'audit_logs_synthetic.csv'
     
     if not os.path.exists(logs_file):
         logger.error(f"❌ Fichier {logs_file} non trouvé")
@@ -362,7 +364,7 @@ def main():
     
     # Exporter les alertes critiques
     detector.export_alerts_csv(
-        'data/synthetic_data/critical_alerts.csv',
+        str(SYNTHETIC_DATA_DIR / 'critical_alerts.csv'),
         severity_threshold=7
     )
     

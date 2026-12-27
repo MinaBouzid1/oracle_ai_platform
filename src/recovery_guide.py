@@ -9,6 +9,7 @@ from typing import Dict, List, Optional
 from loguru import logger
 import sys
 import os
+from project_paths import ORACLE_EXPORTS_DIR, resolve_project_path
 
 from llm_engine import LLMEngine
 from rag_setup import OracleRAGSystem
@@ -20,9 +21,9 @@ logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <
 class RecoveryGuide:
     """Guide de récupération Oracle assisté par IA"""
     
-    def __init__(self):
-        self.llm = LLMEngine()
-        self.rag = OracleRAGSystem()
+    def __init__(self, llm=None, rag=None):
+        self.llm = llm if llm is not None else LLMEngine()
+        self.rag = rag if rag is not None else OracleRAGSystem()
         self.current_playbook = None
         
         # Scénarios supportés
@@ -248,8 +249,11 @@ class RecoveryGuide:
         
         return prereqs
     
-    def save_playbook(self, output_dir='data/oracle_exports/recovery_playbooks'):
+    def save_playbook(self, output_dir=None):
         """Sauvegarde le playbook"""
+        output_dir = resolve_project_path(
+            output_dir or ORACLE_EXPORTS_DIR / 'recovery_playbooks'
+        )
         if not self.current_playbook:
             logger.warning("Aucun playbook à sauvegarder")
             return None

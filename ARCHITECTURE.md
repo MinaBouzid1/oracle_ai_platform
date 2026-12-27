@@ -1,689 +1,226 @@
-# 🏗️ Architecture Technique - Plateforme Oracle AI
+# Architecture and Operations
 
-## Vue d'Ensemble
+This document describes the current implementation in the repository. The system is a local Streamlit application backed by Python modules, export files, a persistent Chroma collection, and an optional LLM provider. It does not expose a separate REST API.
 
-La plateforme est construite selon une architecture modulaire en 3 couches :
+## Application Architecture
 
-```
-┌─────────────────────────────────────────────────────────┐
-│                   COUCHE PRÉSENTATION                   │
-│               Streamlit Dashboard (Module 9)            │
-│          Interface Web + Chatbot Conversationnel        │
-└────────────────────┬────────────────────────────────────┘
-                     │
-┌────────────────────┴────────────────────────────────────┐
-│                    COUCHE LOGIQUE                       │
-│  ┌──────────┐  ┌──────────┐  ┌──────────┐  ┌─────────┐│
-│  │ Security │  │  Query   │  │ Anomaly  │  │ Backup  ││
-│  │  Audit   │  │Optimizer │  │ Detector │  │  Mgmt   ││
-│  │(Module 4)│  │(Module 5)│  │(Module 6)│  │(Mod 7-8)││
-│  └─────┬────┘  └─────┬────┘  └─────┬────┘  └────┬────┘│
-│        └──────────────┼─────────────┴──────────── │     │
-│                   ┌───▼────────────────────────┐  │     │
-│                   │   LLM Engine (Module 3)    │  │     │
-│                   │  Prompt Engineering Hub    │  │     │
-│                   └───┬────────────────────────┘  │     │
-│                       │                            │     │
-│                   ┌───▼────┐              ┌───────▼───┐ │
-│                   │  RAG   │              │Extracteur │ │
-│                   │ChromaDB│              │  Données  │ │
-│                   │(Mod 2) │              │ (Module 1)│ │
-│                   └────────┘              └───────────┘ │
-└─────────────────────────────────────────────────────────┘
-                           │
-┌──────────────────────────┴──────────────────────────────┐
-│                    COUCHE DONNÉES                       │
-│  ┌────────────┐  ┌──────────────┐  ┌─────────────────┐ │
-│  │  Oracle DB │  │ Vector Store │  │  Fichiers CSV   │ │
-│  │ (Mock/Réel)│  │   ChromaDB   │  │  JSON, Reports  │ │
-│  └────────────┘  └──────────────┘  └─────────────────┘ │
-└─────────────────────────────────────────────────────────┘
-```
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+```mermaid
+flowchart TD
+    subgraph UI["Presentation layer"]
+        Home["Home dashboard"]
+        Security["Security page"]
+        Performance["Performance page"]
+        Backup["Backup and recovery page"]
+        Chat["Assistant page"]
+    end
+    subgraph Python["Python application layer"]
+        Extractor["Data extractor"]
+        Auditor["Security auditor"]
+        Optimizer["Query optimizer"]
+        BackupLogic["Backup and recovery modules"]
+        Anomaly["Anomaly detector"]
+        Retrieval["RAG retrieval"]
+        Embeddings["Sentence Transformers"]
+        LLM["LLM engine"]
+    end
+    subgraph Local["Local persistence"]
+        Exports[("CSV and JSON exports")]
+        Reports[("Audit and analysis reports")]
+        VectorStore[("ChromaDB collection")]
+        Knowledge["Oracle knowledge text files"]
+    end
+    subgraph Services["Optional external services"]
+        Oracle["Oracle Database"]
+        LLMProvider["Ollama or hosted LLM API"]
+        ModelHub["Embedding model repository"]
+    end
 
----
-
-## Flux de Données
-
-### 1. Flux d'Audit de Sécurité
-
-```
-Oracle DB → Data Extractor → CSV Files
-                                  ↓
-                            Security Auditor
-                                  ↓
-                    ┌─────────────┴──────────────┐
-                    ↓                            ↓
-              LLM Engine                    RAG System
-              (Analyse)                  (Contexte docs)
-                    ↓                            ↓
-                    └─────────────┬──────────────┘
-                                  ↓
-                          Rapport JSON
-                                  ↓
-                           Dashboard UI
+    Home -->|"reads exported metrics"| Optimizer
+    Security -->|"starts audit"| Auditor
+    Performance -->|"requests analysis"| Optimizer
+    Backup -->|"requests strategy or guide"| BackupLogic
+    Chat -->|"retrieves supporting passages"| Retrieval
+    Chat -->|"asks question"| LLM
+    Extractor -->|"writes exported data"| Exports
+    Extractor -.->|"optional database extraction"| Oracle
+    Auditor -->|"reads security exports"| Exports
+    Optimizer -->|"reads SQL statistics"| Exports
+    Auditor -->|"requests context"| Retrieval
+    Optimizer -->|"requests context"| Retrieval
+    BackupLogic -.->|"recovery text generation"| LLM
+    Auditor -->|"requests structured analysis"| LLM
+    Optimizer -->|"requests structured analysis"| LLM
+    Auditor -->|"writes report"| Reports
+    Retrieval -->|"embeds text"| Embeddings
+    Retrieval -->|"upserts and searches chunks"| VectorStore
+    Knowledge -->|"source corpus"| Retrieval
+    Embeddings -.->|"first-run model download"| ModelHub
+    LLM -->|"completion request"| LLMProvider
 ```
 
-### 2. Flux d'Optimisation de Requêtes
+### Technology Stack Summary
 
-```
-V$SQLSTATS → Data Extractor → sql_stats.csv
-                                    ↓
-                             Query Optimizer
-                                    ↓
-                    ┌───────────────┴───────────────┐
-                    ↓                               ↓
-            Récupération Plan              Analyse Métriques
-            V$SQL_PLAN                     (Buffer Gets, etc.)
-                    ↓                               ↓
-                    └───────────────┬───────────────┘
-                                    ↓
-                              LLM Engine
-                       (+ Context RAG index/perf)
-                                    ↓
-                    Recommandations JSON
-                    (Index, Hints, Rewrites)
-                                    ↓
-                            Dashboard UI
-```
+| Layer | Technology | Version | Purpose |
+|---|---|---:|---|
+| Runtime | Python | 3.10 in CI | Application and evaluation scripts |
+| UI | Streamlit | 1.31.0 pinned | Multipage dashboard |
+| Visualization | Plotly | 5.18.0 pinned | Performance and security views |
+| Data handling | pandas / NumPy | 2.2.0 / 1.26.4 pinned | CSV processing and embeddings |
+| Oracle access | `oracledb` | 2.0.0 pinned | Optional Oracle extraction and read queries |
+| Vector store | ChromaDB | 0.4.22 pinned | Persistent document chunks and vectors |
+| Embedding runtime | Sentence Transformers | 2.3.1 pinned | Local document and query embeddings |
+| Embedding model | `intfloat/multilingual-e5-small` | Model revision not pinned | French and multilingual semantic retrieval |
+| LLM clients | Anthropic / OpenAI / Groq packages | Pinned in `requirements.txt` | Optional hosted completions |
+| Local LLM | Ollama HTTP API | External installation | Local text generation |
+| Configuration | `python-dotenv` / PyYAML | 1.0.1 / 6.0.1 pinned | Environment loading and prompt templates |
+| Tests | pytest | 8.0.1 pinned | Offline regression tests |
 
-### 3. Flux de Détection d'Anomalies
+### Data Storage and External Services
 
-```
-Logs Audit → Synthetic/Real Logs → audit_logs.csv
-                                          ↓
-                                   Anomaly Detector
-                                          ↓
-                        ┌─────────────────┴────────────────┐
-                        ↓                                  ↓
-                  Pour chaque log                    RAG Context
-                        ↓                         (Patterns attaques)
-                   LLM Engine                            ↓
-              (Classification)                           ↓
-                        └─────────────────┬──────────────┘
-                                          ↓
-                            Classification JSON
-                            (Normal/Suspect/Critique)
-                                          ↓
-                              Alertes + Dashboard
-```
+The canonical data root is `data/`, anchored to the repository by `src/project_paths.py`. Oracle or simulator output is stored as CSV and JSON under `data/oracle_exports/`; security reports are written under its `reports/` subdirectory. Knowledge documents are plain text files in `data/documents/`, and the persistent Chroma collection is stored in `data/chroma_db/`. These runtime data directories are local and are not source-controlled. Oracle is optional; the extractor has a `MockOracle` implementation. The LLM can use Ollama locally or one of the configured hosted providers. Sentence Transformers loads the embedding model locally and may download model artifacts on first use.
 
-### 4. Flux du Chatbot
+### Key Architectural Decisions
 
-```
-User Question → Dashboard Input
-                      ↓
-              RAG System (retrieve_context)
-              Recherche top-5 docs pertinents
-                      ↓
-                  LLM Engine
-            (Prompt chatbot.general)
-                      ↓
-        Context + Question + Historique
-                      ↓
-              Claude/OpenAI API
-                      ↓
-                  Réponse
-                      ↓
-              Chat History + UI
-```
+- Streamlit pages call application modules directly; there is no separate API server or message broker.
+- CSV/JSON exports separate extraction from dashboard analysis and allow the simulator to operate without Oracle.
+- `OracleRAGSystem` owns chunking, embedding, stable chunk IDs, Chroma upserts, and stale-chunk cleanup. `LLMEngine` centralizes provider access and prompt loading.
+- The dashboard caches LLM, RAG, and simulator resources with Streamlit's resource cache. Test code injects fakes and temporary paths.
+- Generated SQL, RMAN scripts, and recovery steps are presented as recommendations. They are not passed to Oracle for execution.
 
----
+## Component Relationships
 
-## Composants Détaillés
+<!-- mermaid-checked: no \n, no em-dash/en-dash, no {} in labels, subgraphs are id["label"], arrows are -->|"label"|, all subgraphs closed by end, ids unique -->
+```mermaid
+flowchart LR
+    subgraph Pages["Presentation pages"]
+        cHome["Home"]
+        cSecurityPage["Security"]
+        cPerformancePage["Performance"]
+        cBackupPage["Backup and recovery"]
+        cChatPage["Assistant"]
+    end
+    subgraph Modules["Application modules"]
+        cExtractor["OracleDataExtractor"]
+        cAuditor["SecurityAuditor"]
+        cOptimizer["QueryOptimizer"]
+        cBackup["BackupRecommender"]
+        cRecovery["RecoveryGuide"]
+        cAnomaly["AnomalyDetector"]
+        cRAG["OracleRAGSystem"]
+        cLLM["LLMEngine"]
+    end
+    subgraph LocalData["Local data"]
+        cExports[("CSV and JSON exports")]
+        cReports[("Generated reports")]
+        cDocuments["Knowledge text files"]
+        cChroma[("Chroma collection")]
+    end
 
-### Module 1 : Data Extractor
-
-**Responsabilités :**
-- Connexion à Oracle (ou simulateur)
-- Extraction de 4 sources de données
-- Export en CSV normalisé
-
-**Technologies :**
-- `cx_Oracle` / `oracledb` pour la connexion
-- `pandas` pour la manipulation
-- Mock Oracle pour le développement
-
-**API Publique :**
-```python
-extractor = OracleDataExtractor(use_mock=True) #ou false selon le mode
-extractor.connect()
-results = extractor.extract_all(output_dir='data/oracle_exports')
-# Retourne: dict avec audit_logs, sql_stats, security_config, performance_metrics
+    cHome -->|"reads summary metrics"| cOptimizer
+    cSecurityPage -->|"runs audit"| cAuditor
+    cPerformancePage -->|"analyzes SQL exports"| cOptimizer
+    cBackupPage -->|"requests backup plan"| cBackup
+    cBackupPage -->|"requests recovery steps"| cRecovery
+    cChatPage -->|"retrieves context"| cRAG
+    cChatPage -->|"generates answer"| cLLM
+    cExtractor -->|"writes exports"| cExports
+    cAuditor -->|"reads users and privileges"| cExports
+    cOptimizer -->|"reads SQL statistics"| cExports
+    cAuditor -->|"retrieves knowledge"| cRAG
+    cOptimizer -->|"retrieves tuning knowledge"| cRAG
+    cAuditor -->|"requests JSON analysis"| cLLM
+    cOptimizer -->|"requests JSON analysis"| cLLM
+    cRecovery -->|"requests recovery guidance"| cLLM
+    cRAG -->|"reads source documents"| cDocuments
+    cRAG -->|"upserts and queries vectors"| cChroma
+    cAuditor -->|"writes audit output"| cReports
 ```
 
-**Fichiers générés :**
-- `audit_logs.csv` : 100+ logs d'audit
-- `sql_stats.csv` : 50+ requêtes SQL avec métriques
-- `security_config_users.csv` : Comptes utilisateurs
-- `security_config_privileges.csv` : Privilèges système
-- `security_config_roles.csv` : Rôles
+### Component Inventory
 
----
+| Component | Layer | Type | Responsibility |
+|---|---|---|---|
+| `src/dashboard.py` | Presentation | Streamlit entry point | Home page and multipage navigation |
+| `src/pages/1_Accueil.py` | Presentation | Streamlit page | Reads and displays available performance metrics |
+| `src/pages/2_Securite.py` | Presentation | Streamlit page | Starts or loads audits and displays findings |
+| `src/pages/3_Performance.py` | Presentation | Streamlit page | Displays export metrics and SQL suggestions |
+| `src/pages/4_Sauvegardes.py` | Presentation | Streamlit page | Collects RPO/RTO and shows backup or recovery guidance |
+| `src/pages/5_Assistant_IA.py` | Presentation | Streamlit page | Collects questions, displays answers and citations |
+| `src/dashboard_common.py` | Presentation support | Shared initializer | Configures pages, cached resources, sidebar and session defaults |
+| `src/data_extractor.py` | Application | Extractor | Writes Oracle or simulator data to local exports |
+| `src/security_audit.py` | Application | Auditor | Batches users and privileges, applies deterministic rules, creates report |
+| `src/query_optimizer.py` | Application | Analyzer | Reads SQL exports, requests analysis, returns recommendations |
+| `src/anomaly_detector.py` | Application | Analyzer | Classifies audit-log entries; not currently a separate dashboard page |
+| `src/backup_recommender.py` | Application | Recommender | Builds a rule-based backup strategy and RMAN examples |
+| `src/recovery_guide.py` | Application | Guide generator | Produces recovery guidance for supported scenarios |
+| `src/llm_engine.py` | Application | Provider adapter | Loads prompts, calls configured LLM, parses and validates structured responses |
+| `src/rag_setup.py` | Application | Retrieval service | Chunks documents, creates embeddings, synchronizes and searches Chroma |
+| `src/oracle_connector.py` | Integration | Database adapter | Opens optional Oracle connections and reads database data |
+| `src/mock_oracle.py` | Integration | Simulator | Supplies synthetic Oracle-shaped data without a database |
+| `data/documents/` | Data | Source corpus | Oracle knowledge text used by RAG |
+| `data/oracle_exports/` | Data | File storage | Extracted CSV/JSON and generated reports |
+| `data/chroma_db/` | Data | Vector storage | Persisted document chunks and embeddings |
 
-### Module 2 : RAG Setup
+## Data Flows
 
-**Responsabilités :**
-- Gestion de la base de connaissances vectorielle
-- Embedding de documents Oracle
-- Recherche sémantique (top-k)
+### Extraction and simulator
 
-**Technologies :**
-- ChromaDB : stockage vectoriel persistant
-- Sentence Transformers (all-MiniLM-L6-v2) : embedding
-- Cosine similarity pour la recherche
+`OracleDataExtractor` chooses the simulator when explicitly requested with `use_mock=True` or `--mode mock`. CLI `--mode auto` attempts Oracle connectivity and falls back to the simulator when it is unavailable. `--mode oracle` requires `ORACLE_*` connection settings. The dashboard's refresh action explicitly constructs the extractor in simulator mode. Exports are written to the canonical `data/oracle_exports/` directory.
 
-**Architecture ChromaDB :**
-```
-data/chroma_db/
-  ├── chroma.sqlite3          # Métadonnées
-  └── [UUID]/                 # Vecteurs
-```
+### Security audit
 
-**API Publique :**
-```python
-rag = OracleRAGSystem()
-rag.load_documents('data/documents')  # Charge 15-20 docs
-context = rag.retrieve_context(query, top_k=5)
-# Retourne: list[{document, metadata, distance}]
-```
+The auditor reads `security_config_users.csv` and `security_config_privileges.csv`. It sends every user in groups of at most 10 and every system privilege in groups of at most 20 to the configured LLM. Results are combined with deterministic checks for open sample accounts, open accounts on the `DEFAULT` profile, dangerous system privileges, and `ADMIN_OPTION`. Deterministic findings cap category scores; the aggregate report is saved as JSON.
 
-**Documents types :**
-- `oracle_optimization_basics.txt` : Index, hints, joins
-- `oracle_security_best_practices.txt` : OWASP, CIS
-- `anomaly_patterns.txt` : SQL injection, escalades
-- `backup_strategies.txt` : RMAN, RPO/RTO
-- `recovery_procedures.txt` : Restore, PITR
+The profile sub-audit currently builds a sample `DEFAULT` profile in code; it does not read a per-profile export. Role grants are not included in the audit input. Treat scores and model-generated findings as review aids, not complete compliance evidence.
 
----
+### RAG indexing and retrieval
 
-### Module 3 : LLM Engine
+`OracleRAGSystem` reads `*.txt` files from `data/documents/`. It recognizes Markdown and numbered headings, keeps paragraphs together where possible, splits long paragraphs, and adds up to 150 characters of overlap within the 1,000-character chunk limit. Chunk IDs are deterministic hashes of the source name and chunk index. Re-indexing uses Chroma `upsert`, deletes chunks no longer represented by the source set, and records an index signature containing the corpus, chunking settings, and model.
 
-**Responsabilités :**
-- Interface unifiée pour tous les LLM
-- Gestion centralisée des prompts (prompts.yaml)
-- Retry logic et error handling
-- Support multi-provider (Claude, OpenAI, Ollama)
+The default model is `intfloat/multilingual-e5-small`. E5 inputs use the `passage:` prefix for documents and `query:` for questions; embeddings are normalized. Retrieval uses Chroma top-k search. The chatbot displays source filenames and chunk numbers for retrieved passages. The application returns an abstention when the context passed to the chat method is empty; it has no calibrated relevance cutoff for non-empty but irrelevant passages.
 
-**Architecture Prompts :**
-```yaml
-module.action:
-  system: "System prompt..."
-  user: "User prompt avec {variables}"
-  examples:  # Few-shot learning
-    - input: "..."
-      output: "..."
-```
+### LLM requests and SQL safety
 
-**Méthodes spécialisées :**
-```python
-engine = LLMEngine()
+`LLMEngine` loads prompt templates from `data/prompts.yaml` and supports Ollama, Groq, OpenAI, and Anthropic. Structured responses must parse as JSON objects. Security, query-analysis, and anomaly responses receive shape and value validation; malformed responses raise clear errors rather than being partially reconstructed. Provider/API errors are not converted into successful-looking analyses.
 
-# Optimisation
-engine.analyze_query(sql_text, plan, metrics, context)
+Query optimization displays suggested SQL in the UI and writes analysis data to files. There is no execution path from an LLM recommendation to `OracleConnector.execute_query`. Backup examples and recovery guidance also require human review; the app does not run them.
 
-# Sécurité
-engine.assess_security(config_data, config_type, context)
+## Configuration and Runtime
 
-# Anomalies
-engine.detect_anomaly(log_entry, historical_context, rag_context)
+Configuration is loaded from environment variables and `.env` via `python-dotenv`. `.env.example` contains placeholders, not credentials. The principal settings are:
 
-# Backup
-engine.recommend_backup(requirements, context)
+| Variable | Use |
+|---|---|
+| `LLM_PROVIDER` | `ollama`, `groq`, `openai`, or `claude` |
+| `OLLAMA_MODEL` | Local Ollama model |
+| `GROQ_MODEL` | Groq model |
+| `GROQ_API_KEY`, `OPENAI_API_KEY`, `ANTHROPIC_API_KEY` | Hosted-provider credentials |
+| `RAG_EMBEDDING_MODEL` | Sentence Transformers model name |
+| `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER`, `ORACLE_PASSWORD` | Optional Oracle connection |
 
-# Recovery
-engine.guide_recovery(scenario, details, context)
+Launch from the repository root with `streamlit run src/dashboard.py`. The dashboard uses Streamlit session state for chat and analysis results and Streamlit's resource cache for reusable LLM, RAG, and simulator instances across reruns. The offline pytest suite injects fake LLM/Oracle/RAG dependencies and uses temporary directories; CI runs it on pushes and pull requests with Python 3.10.
 
-# Chat
-engine.chat(user_question, chat_history, context)
-```
+## Retrieval Evaluation
 
-**Gestion des erreurs :**
-- Max 3 retries avec exponential backoff
-- Fallback sur erreur JSON parsing
-- Logging détaillé (loguru)
+`eval/evaluate_retrieval.py` measures document ranking on the 30 rows in `eval/questions.jsonl`. It calculates Hit@3, Hit@5, and MRR. The current checked-in result is:
 
----
+| Model and chunking | Hit@3 | Hit@5 | MRR |
+|---|---:|---:|---:|
+| `all-MiniLM-L6-v2`, historical paragraph splitter | 70.0% | 83.3% | 58.7% |
+| `paraphrase-multilingual-MiniLM-L12-v2`, new chunker | 76.7% | 83.3% | 60.4% |
+| `intfloat/multilingual-e5-small`, new chunker | 80.0% | 80.0% | 75.1% |
 
-### Module 4 : Security Auditor
+The candidate comparison uses the same updated chunker for both multilingual candidates. The historical baseline uses both the old model and old splitter, so baseline deltas cannot be attributed to the embedding model alone. The 30 expected-document labels are drafts awaiting human review. These measurements assess document ranking only, not answer faithfulness, operational latency, or production performance.
 
-**Responsabilités :**
-- Audit de 3 catégories (users, privileges, profiles)
-- Scoring 0-100
-- Classification des risques (critique/haut/moyen/faible)
+## Security, Limitations, and Follow-up
 
-**Algorithme de scoring :**
-```
-Score = 100 - (risques_critiques * 15) - (risques_hauts * 10) 
-            - (risques_moyens * 5) - (risques_faibles * 2)
-Score = max(0, min(100, Score))
-```
+- Keep `.env` local and restrict Oracle credentials to the minimum read access needed. Do not include credentials in code, prompts, exports committed to Git, or screenshots.
+- Review every security finding, SQL suggestion, RMAN example, and recovery procedure with a DBA. The tool is not an autonomous remediation or execution system.
+- Deterministic security rules are deliberately limited; they do not replace Oracle auditing, comprehensive role-inheritance analysis, or a formal CIS/OWASP assessment. The LLM's interpretation can be incomplete or incorrect.
+- Real database behavior depends on Oracle version, privileges, network policy, and exported source data. The simulator is suitable for development, not as evidence of production behavior.
+- RAG uses a static text corpus, top-k vector retrieval, and no calibrated abstention threshold. Improve this after reviewing the expected-document labels and testing answer-level grounding.
+- The application has no automated backup scheduler, no validation of generated RMAN scripts, and no recovery-drill execution.
+- The anomaly detector exists as a Python module but is not exposed as a dedicated Streamlit page in the current dashboard.
 
-**Détection de patterns :**
-- Profil DEFAULT sans restrictions
-- Privilèges DROP ANY, ALTER SYSTEM
-- Comptes inactifs avec privilèges élevés
-- Mots de passe sans expiration
-
-**Output :**
-```json
-{
-  "score_global": 72,
-  "niveau_risque_global": "moyen",
-  "audits": {
-    "users": {...},
-    "privileges": {...},
-    "profiles": {...}
-  },
-  "resume": {
-    "total_risques": 15,
-    "risques_critiques": 2,
-    "top_3_risques": [...]
-  }
-}
-```
-
----
-
-### Module 5 : Query Optimizer
-
-**Responsabilités :**
-- Identification des requêtes lentes
-- Analyse des plans d'exécution
-- Suggestions d'optimisations concrètes
-
-**Critères de détection :**
-- `ELAPSED_TIME > threshold` (défaut 500ms)
-- `BUFFER_GETS / ROWS_PROCESSED > 100`
-- `DISK_READS` élevés
-
-**Optimisations proposées :**
-1. **Index Suggestions**
-   - B-tree pour haute cardinalité
-   - Bitmap pour basse cardinalité
-   - Composite pour WHERE multi-colonnes
-
-2. **Query Rewrites**
-   - Remplacement SELECT * par colonnes spécifiques
-   - Ajout de hints (INDEX, PARALLEL)
-   - Refactoring des sous-requêtes
-
-3. **Schema Changes**
-   - Partitionnement de tables
-   - Statistiques à mettre à jour
-
-**Output :**
-```json
-{
-  "sql_id": "sql_0001",
-  "resume": "Table full scan sur 1M lignes",
-  "optimisations": [
-    {
-      "titre": "Créer un index sur DEPARTMENT_ID",
-      "priorite": "haute",
-      "implementation": "CREATE INDEX idx_dept ON employees(department_id);",
-      "gain_estime": "80% réduction temps"
-    }
-  ]
-}
-```
-
----
-
-### Module 6 : Anomaly Detector
-
-**Responsabilités :**
-- Classification de logs (normal/suspect/critique)
-- Détection de 5 types d'attaques
-- Calcul de confiance et sévérité
-
-**Types d'anomalies détectées :**
-
-1. **SQL Injection**
-   - Patterns : `OR 1=1`, `'; DROP`, `UNION SELECT`
-   - Sévérité : 8-10/10
-
-2. **Privilege Escalation**
-   - Actions : GRANT SYSDBA, CREATE USER par non-DBA
-   - Sévérité : 9-10/10
-
-3. **Data Exfiltration**
-   - SELECT massif sur tables sensibles
-   - Accès hors heures
-   - Sévérité : 7-9/10
-
-4. **Off-Hours Access**
-   - Connexions 0h-6h ou week-end
-   - Sur objets critiques
-   - Sévérité : 5-7/10
-
-5. **Brute Force**
-   - Multiples FAILED LOGIN
-   - Même IP, différents users
-   - Sévérité : 6-8/10
-
-**Métriques de performance :**
-- Accuracy : 85-95%
-- Precision : 80-90%
-- Recall : 85-95%
-- F1-Score : 85-92%
-
----
-
-### Module 7 : Backup Recommender
-
-**Responsabilités :**
-- Recommandation de stratégies personnalisées
-- Génération de scripts RMAN
-- Planification cron
-
-**Paramètres de décision :**
-```
-RPO + RTO → Type de backup
-Criticité → Fréquence
-DB Size → Parallélisme RMAN
-Budget → Compression, stockage
-```
-
-**Matrice de stratégies :**
-
-| RPO | RTO | Type | Fréquence Complete | Fréquence Incr. | Archive Logs |
-|-----|-----|------|-------------------|-----------------|--------------|
-| 15min | 1h | Incr | Quotidienne | Horaire | 15 min |
-| 1h | 4h | Incr | Hebdomadaire | Quotidienne | Horaire |
-| 4h | 8h | Diff | Hebdomadaire | Quotidienne | Quotidienne |
-| 1j | 1j | Full | Hebdomadaire | - | - |
-
-**Scripts générés :**
-- Configuration RMAN
-- Full backup script
-- Incremental backup script
-- Archive log backup script
-- Crontab entries
-
----
-
-### Module 8 : Recovery Guide
-
-**Responsabilités :**
-- Playbooks de récupération détaillés
-- 4 scénarios supportés
-- Estimation de durée et risques
-
-**Scénarios :**
-
-1. **Complete Restore** (2-6h, risque élevé)
-   - Crash total de la base
-   - Restore from backup + apply archive logs
-   - Commandes : STARTUP NOMOUNT, RESTORE DATABASE, RECOVER DATABASE
-
-2. **Point-In-Time Recovery** (1-4h, risque moyen)
-   - Récupération à une date/heure précise
-   - Commandes : RECOVER DATABASE UNTIL TIME
-
-3. **Table Recovery** (15-60min, risque faible)
-   - Table DROP/TRUNCATE par erreur
-   - Flashback Table ou RMAN Table Recovery
-
-4. **Tablespace Recovery** (30min-2h, risque moyen)
-   - Corruption ou suppression de tablespace
-   - Commandes : RESTORE TABLESPACE, RECOVER TABLESPACE
-
-**Structure Playbook :**
-```json
-{
-  "scenario": "complete_restore",
-  "metadata": {
-    "estimated_duration": "2-6 heures",
-    "risk_level": "ÉLEVÉ",
-    "prerequisites": [...]
-  },
-  "content": "Étapes numérotées avec validations..."
-}
-```
-
----
-
-### Module 9 : Dashboard
-
-**Responsabilités :**
-- Interface utilisateur web
-- 5 pages fonctionnelles
-- Chatbot conversationnel
-
-**Pages :**
-
-1. **🏠 Accueil**
-   - Métriques clés (score, requêtes lentes, anomalies, backup)
-   - Alertes critiques
-   - Graphiques de tendances (7 jours)
-   - Activité récente
-
-2. **🔒 Sécurité**
-   - Lancement d'audit
-   - Jauge de score
-   - Top 3 risques détaillés
-   - Détails par catégorie (tabs)
-
-3. **⚡ Performance**
-   - Analyse de requêtes lentes
-   - Plans d'exécution formatés
-   - Optimisations prioritaires
-   - Scripts SQL prêts à exécuter
-
-4. **💾 Sauvegardes**
-   - Formulaire exigences (RPO/RTO)
-   - Stratégie recommandée
-   - Scripts RMAN
-   - Playbooks de restauration
-
-5. **💬 Chatbot**
-   - Questions suggérées
-   - Historique de conversation
-   - Context enrichi via RAG
-   - Réponses en temps réel
-
-**Technologies UI :**
-- Streamlit : framework web
-- Plotly : graphiques interactifs
-- CSS personnalisé : styling
-- Session state : état de l'application
-
----
-
-## Patterns de Conception
-
-### 1. Singleton Pattern (LLM Engine, RAG)
-```python
-@st.cache_resource
-def init_components():
-    return {
-        'llm': LLMEngine(),  # Instancié une seule fois
-        'rag': OracleRAGSystem()
-    }
-```
-
-### 2. Strategy Pattern (LLM Providers)
-```python
-if provider == 'claude':
-    response = self.client.messages.create(...)
-elif provider == 'openai':
-    response = self.client.chat.completions.create(...)
-elif provider == 'ollama':
-    response = requests.post(...)
-```
-
-### 3. Template Method (Module Analysis)
-```python
-def analyze():
-    data = extract_data()
-    context = retrieve_context(data)
-    result = llm_analyze(data, context)
-    save_result(result)
-    return result
-```
-
-### 4. Observer Pattern (Dashboard Updates)
-```python
-if st.button("Lancer Audit"):
-    st.session_state.run_audit = True
-    st.rerun()
-```
-
----
-
-## Sécurité
-
-### 1. Gestion des Clés API
-- Fichier `.env` (gitignored)
-- Variables d'environnement
-- Jamais hardcodées
-
-### 2. Validation des Inputs
-```python
-# Validation SQL
-if ';' in user_input or '--' in user_input:
-    raise ValueError("Input suspect")
-
-# Validation paths
-if '..' in filepath:
-    raise ValueError("Path traversal détecté")
-```
-
-### 3. Logging
-- Pas de logs de données sensibles
-- Masquage des clés API dans les logs
-- Utilisation de loguru avec niveaux (INFO/WARNING/ERROR)
-
----
-
-## Performance
-
-### 1. Caching
-```python
-@st.cache_resource  # Composants (LLM, RAG)
-@st.cache_data      # Données (CSV, JSON)
-```
-
-### 2. Lazy Loading
-- Documents RAG chargés à la demande
-- Plans d'exécution fetchés au besoin
-
-### 3. Batching
-- Analyse de logs par batch de 10
-- Requêtes SQL analysées séquentiellement (éviter rate limits)
-
-### 4. Optimisations
-- Embeddings pré-calculés (ChromaDB)
-- Requêtes SQL avec FETCH FIRST N ROWS
-- Compression des backups RMAN
-
----
-
-## Scalabilité
-
-### Limitations Actuelles
-- SQLite ChromaDB : ~100K documents max
-- Streamlit : 1 instance = 1 utilisateur concurrent
-- LLM API : rate limits (RPM/TPM)
-
-### Évolutions Possibles
-1. **ChromaDB → Pinecone/Weaviate** (millions de vecteurs)
-2. **Streamlit → FastAPI + React** (multi-utilisateurs)
-3. **LLM local (Ollama)** → Pas de rate limits
-4. **Base Oracle réelle** → Connexion production
-5. **Kubernetes deployment** → Haute disponibilité
-
----
-
-## Monitoring & Observabilité
-
-
-
-### Métriques à Suivre
-- Temps de réponse LLM (p50, p95, p99)
-- Taux d'erreur par module
-- Nombre d'audits/optimisations par jour
-- Précision détection anomalies
-
-### Alertes
-- Score sécurité < 50
-- Anomalie critique détectée
-- Échec de backup
-- Erreur LLM répétée
-
----
-
-## Déploiement
-
-### Environnements
-
-1. **Développement** (local) ou oracle 
-   - Mock Oracle
-   - Ollama (LLM local)
-   - ChromaDB SQLite
-
-2. **Test** (staging)
-   - Oracle test
-   - Claude API (quota limité)
-   - ChromaDB partagé
-
-3. **Production** (si déployé)
-   - Oracle production (read-only)
-   - Pinecone/Weaviate
-   - Load balancer
-
-### CI/CD (Proposition)
-```yaml
-# .github/workflows/ci.yml
-- name: Tests
-  run: pytest tests/ --cov=src
-- name: Linting
-  run: flake8 src/
-- name: Deploy
-  run: |
-    docker build -t oracle-ai .
-    docker push registry/oracle-ai:latest
-```
-
----
-
-## Conclusion
-
-Cette architecture modulaire permet :
-- ✅ Séparation des responsabilités
-- ✅ Testabilité indépendante des modules
-- ✅ Extensibilité (nouveaux modules facilement intégrables)
-- ✅ Maintenabilité (code organisé, documenté)
-- ✅ Scalabilité (évolutions possibles identifiées)
-
-**Diagramme de dépendances :**
-```
-Dashboard (9)
-    ├─> LLM Engine (3)
-    │       └─> Prompts YAML
-    ├─> RAG System (2)
-    │       └─> ChromaDB
-    ├─> Data Extractor (1)
-    │       └─> Oracle DB
-    ├─> Security Auditor (4)
-    │       ├─> LLM Engine (3)
-    │       └─> RAG System (2)
-    ├─> Query Optimizer (5)
-    │       ├─> LLM Engine (3)
-    │       ├─> RAG System (2)
-    │       └─> Data Extractor (1)
-    ├─> Anomaly Detector (6)
-    │       ├─> LLM Engine (3)
-    │       └─> RAG System (2)
-    ├─> Backup Recommender (7)
-    │       ├─> LLM Engine (3)
-    │       └─> RAG System (2)
-    └─> Recovery Guide (8)
-            ├─> LLM Engine (3)
-            └─> RAG System (2)
-```
-
-**Modules centraux utilisés par tous :**
-- Module 3 (LLM Engine) : 6 dépendances
-- Module 2 (RAG System) : 6 dépendances
-- Module 1 (Data Extractor) : 2 dépendances
+Suggested follow-up: review and expand the retrieval labels, incorporate role grants and real profile exports into the security audit, establish a relevance threshold for abstention, and run read-only integration tests against a controlled Oracle instance.

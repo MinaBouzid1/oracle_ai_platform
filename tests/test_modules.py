@@ -1,471 +1,609 @@
-"""
-Tests unitaires pour la Plateforme Oracle AI
-Usage: pytest tests/test_modules.py -v
-"""
+"""Offline tests for the Oracle AI modules."""
 
-import pytest
+import json
 import sys
-import os
-import pandas as pd
 from pathlib import Path
 
-# Ajouter le répertoire src au path
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'src'))
+import numpy as np
+import pandas as pd
+import pytest
 
-# ============================================================================
-# FIXTURES
-# ============================================================================
+sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "src"))
+
+
+class FakeRAG:
+    def retrieve_context(self, query, top_k=5):
+        return []
+
+
+class FakeLLM:
+    def __init__(self):
+        self.security_inputs = {}
+
+    def analyze_query(self, sql_text, plan, metrics, context=""):
+        return {
+            "resume": "Analyse simulée",
+            "bottlenecks": [],
+            "optimisations": [],
+            "recommendations": [],
+        }
+
+    def assess_security(self, config_data, config_type, context=""):
+        self.security_inputs.setdefault(config_type, []).append(config_data)
+        return {
+            "score_securite": 80,
+            "niveau_risque": "faible",
+            "risques": [],
+            "points_positifs": [],
+        }
+
+    def detect_anomaly(self, log_entry, historical_context="", rag_context=""):
+        return {
+            "classification": "normal",
+            "confiance": 90,
+            "type_anomalie": None,
+            "severite": 1,
+        }
+
+    def guide_recovery(self, scenario, details, context=""):
+        return "Procédure simulée"
+
+
+class FakeOracle:
+    connection = None
+
+    def get_slow_queries(self, min_elapsed_sec=1.0, limit=20):
+        return pd.DataFrame(
+            [
+                {
+                    "SQL_ID": "slow_001",
+                    "SQL_TEXT": "SELECT employee_id FROM employees",
+                    "TOTAL_ELAPSED_SEC": 2.0,
+                    "EXECUTIONS": 2,
+                    "AVG_ELAPSED_SEC": 1.0,
+                    "BUFFER_GETS": 10,
+                    "DISK_READS": 1,
+                }
+            ]
+        )
+
+
+class FakeEmbeddings:
+    def __init__(self):
+        self.encoded = []
+
+    def encode(self, texts, normalize_embeddings=False):
+        self.encoded.append(list(texts))
+        return np.array([[float(len(text)), 1.0] for text in texts])
+
+
+class MemoryCollection:
+    def __init__(self):
+        self.records = {}
+        self.metadata = {}
+
+    def count(self):
+        return len(self.records)
+
+    def upsert(self, documents, embeddings, metadatas, ids):
+        for document, embedding, metadata, doc_id in zip(
+            documents, embeddings, metadatas, ids
+        ):
+            self.records[doc_id] = (document, embedding, metadata)
+
+    def get(self, include):
+        return {
+            "ids": list(self.records),
+            "metadatas": [record[2] for record in self.records.values()],
+        }
+
+    def delete(self, ids):
+        for doc_id in ids:
+            self.records.pop(doc_id, None)
+
+    def modify(self, metadata):
+        self.metadata = metadata
+
+    def query(self, query_embeddings, n_results):
+        records = list(self.records.values())[:n_results]
+        return {
+            "documents": [[record[0] for record in records]],
+            "metadatas": [[record[2] for record in records]],
+            "distances": [[0.1 for _ in records]],
+        }
+
 
 @pytest.fixture
-def sample_audit_log():
-    """Log d'audit exemple"""
-    return {
-        'TIMESTAMP': '2024-01-15 14:30:00',
-        'USERNAME': 'APP_USER',
-        'ACTION': 'SELECT',
-        'OBJECT_NAME': 'EMPLOYEES',
-        'RETURNCODE': 0,
-        'CLIENT_ID': '192.168.1.10',
-        'OS_USERNAME': 'john_doe',
-        'TERMINAL': 'WORKSTATION1'
-    }
+def fake_components():
+    return FakeLLM(), FakeRAG()
 
-@pytest.fixture
-def sample_sql_metrics():
-    """Métriques SQL exemple"""
-    return {
-        'EXECUTIONS': 100,
-        'ELAPSED_TIME': 5000000,
-        'CPU_TIME': 3000000,
-        'BUFFER_GETS': 50000,
-        'DISK_READS': 1000,
-        'ROWS_PROCESSED': 5000
-    }
-
-@pytest.fixture
-def setup_test_env():
-    """Configure l'environnement de test"""
-    # Créer les répertoires nécessaires
-    test_dirs = [
-        'data/oracle_exports',
-        'data/chroma_db',
-        'data/synthetic_data',
-        'data/documents'
-    ]
-    for dir_path in test_dirs:
-        Path(dir_path).mkdir(parents=True, exist_ok=True)
-    
-    yield
-    
-    # Cleanup si nécessaire
-
-# ============================================================================
-# MODULE 1 : DATA EXTRACTOR
-# ============================================================================
 
 def test_mock_oracle_connection():
-    """Test de connexion au simulateur Oracle"""
     from mock_oracle import MockOracle
-    
-    mock = MockOracle()
-    assert mock.connect() == True
-    print("✅ Test connexion simulateur : OK")
 
-def test_data_extraction():
-    """Test d'extraction de données"""
+    oracle = MockOracle()
+    assert oracle.connect() is True
+    oracle.disconnect()
+    assert oracle.connected is False
+
+
+def test_data_extraction_writes_only_to_temporary_directory(tmp_path):
     from data_extractor import OracleDataExtractor
-    
-    extractor = OracleDataExtractor(use_mock=True)
-    extractor.connect()
-    
-    # Extraire les données
-    results = extractor.extract_all('data/oracle_exports')
-    
-    assert 'audit_logs' in results
-    assert 'sql_stats' in results
-    assert isinstance(results['audit_logs'], pd.DataFrame)
-    assert len(results['audit_logs']) > 0
-    
-    print(f"✅ Test extraction : {len(results['audit_logs'])} logs extraits")
 
-# ============================================================================
-# MODULE 2 : RAG SETUP
-# ============================================================================
+    export_dir = tmp_path / "exports"
+    extractor = OracleDataExtractor(use_mock=True, export_dir=export_dir)
 
-def test_rag_initialization():
-    """Test d'initialisation du système RAG"""
+    assert extractor.extract_all() is True
+    assert (export_dir / "audit_logs.csv").is_file()
+    assert (export_dir / "sql_stats.csv").is_file()
+    assert (export_dir / "extraction_metadata.json").is_file()
+
+    metadata = json.loads((export_dir / "extraction_metadata.json").read_text())
+    assert metadata["extraction_mode"] == "mock"
+
+
+def test_rag_loads_and_retrieves_from_temporary_documents(tmp_path):
     from rag_setup import OracleRAGSystem
-    
-    rag = OracleRAGSystem()
-    
-    assert rag.collection is not None
-    assert rag.embedding_model is not None
-    
-    print("✅ Test initialisation RAG : OK")
 
-def test_rag_document_loading(setup_test_env):
-    """Test de chargement de documents"""
+    documents_dir = tmp_path / "documents"
+    documents_dir.mkdir()
+    (documents_dir / "oracle_indexes.txt").write_text(
+        "Index Oracle\n\nUn index B-tree accélère certaines recherches.",
+        encoding="utf-8",
+    )
+    collection = MemoryCollection()
+    embedding_model = FakeEmbeddings()
+    rag = OracleRAGSystem(
+        persist_directory=tmp_path / "chroma",
+        collection=collection,
+        embedding_model=embedding_model,
+    )
+
+    assert rag.load_documents(documents_dir) == 1
+    results = rag.retrieve_context("index B-tree", top_k=1)
+
+    assert len(results) == 1
+    assert results[0]["metadata"]["source"] == "oracle_indexes.txt"
+    assert embedding_model.encoded[-1][0].startswith("query: ")
+    assert rag.format_sources(results) == ["oracle_indexes.txt (chunk 1)"]
+
+
+def test_rag_chunking_keeps_headings_and_overlaps_chunks():
     from rag_setup import OracleRAGSystem
-    
-    # Créer un document test
-    doc_path = Path('data/documents/test_doc.txt')
-    doc_path.write_text("Oracle optimization test document")
-    
-    rag = OracleRAGSystem()
-    num_docs = rag.load_documents('data/documents')
-    
-    assert num_docs >= 1
-    print(f"✅ Test chargement docs : {num_docs} documents chargés")
 
-def test_rag_retrieval():
-    """Test de récupération de contexte"""
+    text = (
+        "# Indexation\n\n"
+        + ("alpha bravo charlie delta echo foxtrot golf hotel india juliet. " * 20)
+        + "\n\n## Statistiques\n\n"
+        + ("Les statistiques récentes aident l'optimiseur. " * 4)
+    )
+    chunks = OracleRAGSystem._split_into_chunks(
+        text,
+        max_length=150,
+        overlap=30,
+    )
+
+    assert len(chunks) > 2
+    assert all(len(chunk) <= 150 for chunk in chunks)
+    assert all("Indexation" in chunk for chunk in chunks if "Statistiques" not in chunk)
+    assert any("Statistiques" in chunk for chunk in chunks)
+    first_words = set(chunks[0].split())
+    second_words = set(chunks[1].split())
+    assert len((first_words & second_words) - {"#", "Indexation"}) > 0
+
+    oversized_token = "x" * 400
+    tiny_chunks = OracleRAGSystem._split_into_chunks(
+        f"# {'t' * 40}\n\n{oversized_token}",
+        max_length=50,
+        overlap=10,
+    )
+    assert all(len(chunk) <= 50 for chunk in tiny_chunks)
+
+
+def test_rag_reindex_is_idempotent_and_removes_stale_chunks(tmp_path):
     from rag_setup import OracleRAGSystem
-    
-    rag = OracleRAGSystem()
-    
-    # Charger au moins un document
-    if rag.collection.count() == 0:
-        doc_path = Path('data/documents/test_doc.txt')
-        doc_path.parent.mkdir(parents=True, exist_ok=True)
-        doc_path.write_text("Oracle index optimization B-tree")
-        rag.load_documents('data/documents')
-    
-    results = rag.retrieve_context("index optimization", top_k=3)
-    
-    assert isinstance(results, list)
-    assert len(results) > 0
-    
-    print(f"✅ Test retrieval : {len(results)} documents trouvés")
 
-# ============================================================================
-# MODULE 3 : LLM ENGINE
-# ============================================================================
+    documents_dir = tmp_path / "documents"
+    documents_dir.mkdir()
+    source = documents_dir / "oracle.txt"
+    source.write_text(
+        "## Section\n\n" + ("texte pour indexer avec overlap. " * 120),
+        encoding="utf-8",
+    )
+    collection = MemoryCollection()
+    rag = OracleRAGSystem(
+        persist_directory=tmp_path / "chroma",
+        collection=collection,
+        embedding_model=FakeEmbeddings(),
+    )
 
-def test_llm_engine_initialization():
-    """Test d'initialisation du LLM Engine"""
-    try:
-        from llm_engine import LLMEngine
-        
-        engine = LLMEngine()
-        
-        assert engine.llm is not None
-        assert engine.prompts is not None
-        assert len(engine.prompts) > 0
-        
-        print("✅ Test initialisation LLM : OK")
-    except Exception as e:
-        pytest.skip(f"LLM non disponible : {e}")
+    first_count = rag.load_documents(documents_dir)
+    first_ids = set(collection.records)
+    assert first_count > 1
+    assert rag.load_documents(documents_dir) == first_count
+    assert set(collection.records) == first_ids
 
-def test_prompt_loading():
-    """Test de chargement des prompts"""
+    source.write_text("## Section\n\nTexte mis à jour.", encoding="utf-8")
+    assert rag.load_documents(documents_dir) == 1
+    assert len(collection.records) == 1
+    assert next(iter(collection.records.values()))[0].endswith("Texte mis à jour.")
+
+    source.unlink()
+    assert rag.load_documents(documents_dir) == 0
+    assert collection.count() == 0
+
+
+def test_llm_json_parser_accepts_fenced_json():
     from llm_engine import LLMEngine
-    
-    engine = LLMEngine()
-    
-    # Vérifier que les prompts clés existent
-    required_prompts = [
-        'security.analyze_users',
-        'optimization.explain_slow_query',
-        'anomaly.classify_log'
-    ]
-    
-    for prompt_key in required_prompts:
-        config = engine._get_prompt_config(prompt_key)
-        assert config is not None, f"Prompt {prompt_key} manquant"
-    
-    print(f"✅ Test prompts : {len(engine.prompts)} prompts chargés")
 
-# ============================================================================
-# MODULE 4 : SECURITY AUDIT
-# ============================================================================
+    engine = LLMEngine(client=object())
 
-def test_security_auditor_initialization():
-    """Test d'initialisation du Security Auditor"""
-    try:
-        from security_audit import SecurityAuditor
-        
-        auditor = SecurityAuditor()
-        
-        assert auditor.llm is not None
-        assert auditor.rag is not None
-        
-        print("✅ Test initialisation auditor : OK")
-    except Exception as e:
-        pytest.skip(f"Security Auditor non disponible : {e}")
+    assert engine._parse_json_response('```json\n{"ok": true}\n```') == {"ok": True}
 
-def test_risk_level_assessment():
-    """Test d'évaluation du niveau de risque"""
-    try:
-        from security_audit import SecurityAuditor
-        
-        auditor = SecurityAuditor()
-        
-        assert auditor._get_risk_level(90) == "faible"
-        assert auditor._get_risk_level(70) == "moyen"
-        assert auditor._get_risk_level(50) == "haut"
-        assert auditor._get_risk_level(30) == "critique"
-        
-        print("✅ Test évaluation risques : OK")
-    except Exception as e:
-        pytest.skip(f"Test skipped : {e}")
 
-# ============================================================================
-# MODULE 5 : QUERY OPTIMIZER
-# ============================================================================
+@pytest.mark.parametrize(
+    "response",
+    ["not JSON", '{"score": 42,}', '["not", "an object"]', '{"ok": true} trailing'],
+)
+def test_llm_json_parser_rejects_invalid_responses(response):
+    from llm_engine import LLMEngine
 
-def test_query_optimizer_initialization():
-    """Test d'initialisation du Query Optimizer"""
-    try:
-        from query_optimizer import QueryOptimizer
-        
-        optimizer = QueryOptimizer()
-        
-        assert optimizer.llm is not None
-        assert optimizer.rag is not None
-        assert optimizer.extractor is not None
-        
-        print("✅ Test initialisation optimizer : OK")
-    except Exception as e:
-        pytest.skip(f"Optimizer non disponible : {e}")
+    engine = LLMEngine(client=object())
 
-def test_execution_plan_formatting():
-    """Test de formatage des plans d'exécution"""
-    try:
-        from query_optimizer import QueryOptimizer
-        
-        optimizer = QueryOptimizer()
-        
-        # Plan d'exécution exemple
-        plan_df = pd.DataFrame({
-            'OPERATION': ['SELECT STATEMENT', 'TABLE ACCESS'],
-            'OPTIONS': [None, 'FULL'],
-            'OBJECT_NAME': [None, 'EMPLOYEES'],
-            'COST': [100, 50]
-        })
-        
-        formatted = optimizer._format_execution_plan(plan_df)
-        
-        assert 'SELECT STATEMENT' in formatted
-        assert 'TABLE ACCESS' in formatted
-        assert 'EMPLOYEES' in formatted
-        
-        print("✅ Test formatage plan : OK")
-    except Exception as e:
-        pytest.skip(f"Test skipped : {e}")
+    with pytest.raises(ValueError, match="JSON|objet"):
+        engine._parse_json_response(response)
 
-# ============================================================================
-# MODULE 6 : ANOMALY DETECTOR
-# ============================================================================
 
-def test_anomaly_detector_initialization():
-    """Test d'initialisation du Anomaly Detector"""
-    try:
-        from anomaly_detector import AnomalyDetector
-        
-        detector = AnomalyDetector()
-        
-        assert detector.llm is not None
-        assert detector.rag is not None
-        assert detector.statistics is not None
-        
-        print("✅ Test initialisation detector : OK")
-    except Exception as e:
-        pytest.skip(f"Detector non disponible : {e}")
+def test_llm_security_response_validates_required_fields():
+    from llm_engine import LLMEngine
 
-def test_synthetic_logs_generation():
-    """Test de génération de logs synthétiques"""
-    from synthetic_logs_generator import SyntheticLogsGenerator
-    
-    generator = SyntheticLogsGenerator()
-    df = generator.generate_dataset(num_normal=10, num_suspicious=5)
-    
-    assert len(df) == 15
-    assert 'LABEL' in df.columns
-    assert df['LABEL'].value_counts()['normal'] == 10
-    assert df['LABEL'].value_counts()['suspicious'] == 5
-    
-    print("✅ Test génération logs : 15 logs créés")
-
-def test_log_classification():
-    """Test de classification de logs"""
-    try:
-        from anomaly_detector import AnomalyDetector
-        
-        detector = AnomalyDetector()
-        
-        # Log normal
-        normal_log = pd.Series({
-            'TIMESTAMP': '2024-01-15 10:00:00',
-            'USERNAME': 'APP_USER',
-            'ACTION': 'SELECT',
-            'OBJECT_NAME': 'EMPLOYEES',
-            'RETURNCODE': 0,
-            'CLIENT_ID': '192.168.1.10',
-            'OS_USERNAME': 'employee1',
-            'TERMINAL': 'WORKSTATION1'
-        })
-        
-        result = detector._analyze_single_log(normal_log, 1)
-        
-        assert 'classification' in result
-        assert result['classification'] in ['normal', 'suspect', 'critique', 'error']
-        
-        print(f"✅ Test classification : {result['classification']}")
-    except Exception as e:
-        pytest.skip(f"Test skipped : {e}")
-
-# ============================================================================
-# MODULE 7 : BACKUP RECOMMENDER
-# ============================================================================
-
-def test_backup_recommender_initialization():
-    """Test d'initialisation du Backup Recommender"""
-    try:
-        from backup_recommender import BackupRecommender
-        
-        recommender = BackupRecommender()
-        
-        assert recommender.llm is not None
-        assert recommender.rag is not None
-        assert recommender.strategy_templates is not None
-        
-        print("✅ Test initialisation backup recommender : OK")
-    except Exception as e:
-        pytest.skip(f"Backup Recommender non disponible : {e}")
-
-def test_cron_schedule_generation():
-    """Test de génération de planning cron"""
-    try:
-        from backup_recommender import BackupRecommender
-        
-        recommender = BackupRecommender()
-        
-        # Stratégie test
-        strategy = {
-            'frequence': {
-                'complete': 'hebdomadaire',
-                'incrementale': 'quotidienne',
-                'archive_logs': 'horaire'
-            }
-        }
-        
-        schedule = recommender._generate_cron_schedule(strategy)
-        
-        assert isinstance(schedule, list)
-        assert len(schedule) > 0
-        assert all('cron' in job for job in schedule)
-        
-        print(f"✅ Test cron schedule : {len(schedule)} jobs planifiés")
-    except Exception as e:
-        pytest.skip(f"Test skipped : {e}")
-
-# ============================================================================
-# MODULE 8 : RECOVERY GUIDE
-# ============================================================================
-
-def test_recovery_guide_initialization():
-    """Test d'initialisation du Recovery Guide"""
-    try:
-        from recovery_guide import RecoveryGuide
-        
-        guide = RecoveryGuide()
-        
-        assert guide.llm is not None
-        assert guide.rag is not None
-        assert len(guide.scenarios) == 4
-        
-        print("✅ Test initialisation recovery guide : OK")
-    except Exception as e:
-        pytest.skip(f"Recovery Guide non disponible : {e}")
-
-def test_duration_estimation():
-    """Test d'estimation de durée"""
-    try:
-        from recovery_guide import RecoveryGuide
-        
-        guide = RecoveryGuide()
-        
-        duration = guide._estimate_duration('complete_restore', {})
-        assert duration is not None
-        assert isinstance(duration, str)
-        
-        print(f"✅ Test estimation durée : {duration}")
-    except Exception as e:
-        pytest.skip(f"Test skipped : {e}")
-
-def test_risk_assessment():
-    """Test d'évaluation de risque"""
-    try:
-        from recovery_guide import RecoveryGuide
-        
-        guide = RecoveryGuide()
-        
-        risk = guide._assess_risk('complete_restore', {})
-        assert risk is not None
-        assert isinstance(risk, str)
-        assert 'ÉLEVÉ' in risk or 'MOYEN' in risk or 'FAIBLE' in risk
-        
-        print(f"✅ Test évaluation risque : {risk[:50]}...")
-    except Exception as e:
-        pytest.skip(f"Test skipped : {e}")
-
-# ============================================================================
-# TESTS D'INTÉGRATION
-# ============================================================================
-
-def test_full_security_audit_flow(setup_test_env):
-    """Test du flux complet d'audit de sécurité"""
-    try:
-        from data_extractor import OracleDataExtractor
-        from security_audit import SecurityAuditor
-        
-        # Extraction
-        extractor = OracleDataExtractor(use_mock=True)
-        extractor.connect()
-        extractor.extract_all('data/oracle_exports')
-        
-        # Audit
-        auditor = SecurityAuditor()
-        results = auditor.audit_full('data/oracle_exports')
-        
-        assert 'score_global' in results
-        assert results['score_global'] >= 0
-        assert results['score_global'] <= 100
-        
-        print(f"✅ Test flux audit complet : Score {results['score_global']}/100")
-    except Exception as e:
-        pytest.skip(f"Test d'intégration skipped : {e}")
-
-def test_full_optimization_flow(setup_test_env):
-    """Test du flux complet d'optimisation"""
-    try:
-        from data_extractor import OracleDataExtractor
-        from query_optimizer import QueryOptimizer
-        
-        # Extraction
-        extractor = OracleDataExtractor(use_mock=True)
-        extractor.connect()
-        extractor.extract_all('data/oracle_exports')
-        
-        # Optimisation
-        optimizer = QueryOptimizer()
-        optimizer.extractor.connect()
-        results = optimizer.analyze_slow_queries(
-            data_dir='data/oracle_exports',
-            top_n=3,
-            threshold_elapsed=100000
+    with pytest.raises(ValueError, match="score_securite"):
+        LLMEngine._validate_security_response(
+            {
+                "score_securite": 101,
+                "niveau_risque": "faible",
+                "risques": [],
+                "points_positifs": [],
+            },
+            "users",
         )
-        
-        assert isinstance(results, list)
-        assert len(results) > 0
-        
-        print(f"✅ Test flux optimisation : {len(results)} requêtes analysées")
-    except Exception as e:
-        pytest.skip(f"Test d'intégration skipped : {e}")
 
-# ============================================================================
-# MAIN
-# ============================================================================
 
-if __name__ == "__main__":
-    pytest.main([__file__, "-v", "--tb=short"])
+def test_llm_query_response_rejects_missing_optimizations():
+    from llm_engine import LLMEngine
+
+    with pytest.raises(ValueError, match="optimisations"):
+        LLMEngine._validate_query_response(
+            {"resume": "Analyse", "points_couteux": []}
+        )
+
+
+def test_llm_anomaly_response_rejects_unknown_classification():
+    from llm_engine import LLMEngine
+
+    with pytest.raises(ValueError, match="classification"):
+        LLMEngine._validate_anomaly_response(
+            {
+                "classification": "unknown",
+                "confiance": 50,
+                "type_anomalie": None,
+                "justification": "",
+                "severite": 1,
+                "actions_recommandees": [],
+            }
+        )
+
+
+def test_llm_security_profile_uses_prompt_placeholder(monkeypatch):
+    from llm_engine import LLMEngine
+
+    engine = LLMEngine(client=object())
+    captured = {}
+    monkeypatch.setattr(
+        engine,
+        "generate",
+        lambda prompt_key, variables, **kwargs: (
+            captured.update({"prompt_key": prompt_key, "variables": variables})
+            or json.dumps(
+                {
+                    "score_securite": 75,
+                    "niveau_risque": "moyen",
+                    "risques": [],
+                    "points_positifs": [],
+                }
+            )
+        ),
+    )
+
+    engine.assess_security("Profil DEFAULT", "profiles")
+
+    assert captured["prompt_key"] == "security.analyze_profiles"
+    assert "profile_data" in captured["variables"]
+
+
+def test_chat_refuses_without_document_context():
+    from llm_engine import LLMEngine
+
+    engine = LLMEngine(client=object())
+
+    assert engine.chat("Quelle est la réponse ?", [], context="") == (
+        "Je ne sais pas : le contexte documentaire ne suffit pas pour répondre."
+    )
+
+
+def test_retrieval_evaluation_dataset_and_metrics():
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
+    from evaluate_retrieval import calculate_metrics, load_questions
+
+    repository_root = Path(__file__).resolve().parent.parent
+    questions = load_questions(
+        repository_root / "eval" / "questions.jsonl",
+        repository_root / "data" / "documents",
+    )
+    metrics = calculate_metrics(
+        [["doc-b.txt", "doc-a.txt"], ["doc-c.txt", "doc-d.txt"]],
+        ["doc-a.txt", "doc-c.txt"],
+    )
+
+    assert len(questions) == 30
+    assert metrics == {"hit_at_3": 1.0, "hit_at_5": 1.0, "mrr": 0.75}
+
+
+def test_security_audit_uses_temporary_exports_and_saves_report(
+    tmp_path, fake_components
+):
+    from security_audit import SecurityAuditor
+
+    llm, rag = fake_components
+    pd.DataFrame(
+        [
+            {
+                "USERNAME": "APP_USER",
+                "ACCOUNT_STATUS": "OPEN",
+                "PROFILE": "APP_PROFILE",
+                "CREATED": "2024-01-01",
+            }
+        ]
+    ).to_csv(tmp_path / "security_config_users.csv", index=False)
+    pd.DataFrame(
+        [{"GRANTEE": "APP_USER", "PRIVILEGE": "CREATE SESSION", "ADMIN_OPTION": "NO"}]
+    ).to_csv(tmp_path / "security_config_privileges.csv", index=False)
+
+    auditor = SecurityAuditor(llm=llm, rag=rag)
+    result = auditor.audit_full(tmp_path)
+
+    assert result["score_global"] == 80
+    assert result["audits"]["users"]["score_securite"] == 80
+    assert list((tmp_path / "reports").glob("security_audit_*.json"))
+
+
+def test_security_audit_processes_every_user_and_privilege_in_batches(
+    tmp_path, fake_components
+):
+    from security_audit import SecurityAuditor
+
+    llm, rag = fake_components
+    pd.DataFrame(
+        [
+            {
+                "USERNAME": f"APP_USER_{index}",
+                "ACCOUNT_STATUS": "OPEN",
+                "PROFILE": "APP_PROFILE",
+                "CREATED": "2024-01-01",
+            }
+            for index in range(23)
+        ]
+    ).to_csv(tmp_path / "security_config_users.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "GRANTEE": f"APP_USER_{index}",
+                "PRIVILEGE": "CREATE SESSION",
+                "ADMIN_OPTION": "NO",
+            }
+            for index in range(41)
+        ]
+    ).to_csv(tmp_path / "security_config_privileges.csv", index=False)
+
+    auditor = SecurityAuditor(llm=llm, rag=rag)
+    users_result = auditor._audit_users(tmp_path)
+    privileges_result = auditor._audit_privileges(tmp_path)
+
+    user_batches = llm.security_inputs["users"]
+    privilege_batches = llm.security_inputs["privileges"]
+    assert [len(batch["users"]) for batch in user_batches] == [10, 10, 3]
+    assert [len(batch["privileges"]) for batch in privilege_batches] == [20, 20, 1]
+    assert users_result["nombre_enregistrements_audites"] == 23
+    assert privileges_result["nombre_enregistrements_audites"] == 41
+
+
+def test_security_audit_adds_deterministic_risks(fake_components):
+    from security_audit import SecurityAuditor
+
+    auditor = SecurityAuditor(llm=fake_components[0], rag=fake_components[1])
+    user_findings = auditor._user_security_rules(
+        [
+            {
+                "USERNAME": "HR",
+                "ACCOUNT_STATUS": "OPEN",
+                "PROFILE": "DEFAULT",
+                "CREATED": "2024-01-01",
+            }
+        ]
+    )
+    privilege_findings = auditor._privilege_security_rules(
+        [
+            {
+                "GRANTEE": "APP_USER",
+                "PRIVILEGE": "ALTER SYSTEM",
+                "ADMIN_OPTION": "NO",
+            }
+        ]
+    )
+    result = {"score_securite": 90, "niveau_risque": "faible", "risques": []}
+
+    auditor._apply_deterministic_risks(result, user_findings + privilege_findings)
+
+    assert len(result["risques"]) == 3
+    assert result["score_securite"] == 59
+    assert result["niveau_risque"] == "haut"
+
+
+def test_security_risk_thresholds(fake_components):
+    from security_audit import SecurityAuditor
+
+    auditor = SecurityAuditor(llm=fake_components[0], rag=fake_components[1])
+
+    assert auditor._get_risk_level(90) == "faible"
+    assert auditor._get_risk_level(70) == "moyen"
+    assert auditor._get_risk_level(50) == "haut"
+    assert auditor._get_risk_level(30) == "critique"
+
+
+def test_query_optimizer_uses_the_real_slow_query_api(tmp_path, fake_components):
+    from query_optimizer import QueryOptimizer
+
+    llm, rag = fake_components
+    optimizer = QueryOptimizer(
+        llm=llm,
+        rag=rag,
+        oracle=FakeOracle(),
+        output_dir=tmp_path / "analysis",
+    )
+
+    results = optimizer.analyze_slow_queries(min_elapsed_sec=1.0, limit=2)
+
+    assert len(results) == 1
+    assert results[0]["resume"] == "Analyse simulée"
+    assert results[0]["metrics"]["sql_id"] == "slow_001"
+    assert not hasattr(optimizer, "extractor")
+
+
+def test_query_optimizer_never_executes_generated_sql(fake_components):
+    from query_optimizer import QueryOptimizer
+
+    class SQLSuggestionLLM(FakeLLM):
+        def analyze_query(self, sql_text, plan, metrics, context=""):
+            return {
+                "resume": "Analyse simulée",
+                "optimisations": [
+                    {"implementation": "DROP TABLE users"}
+                ],
+            }
+
+    class TrackingOracle(FakeOracle):
+        def __init__(self):
+            self.executed_queries = []
+
+        def execute_query(self, query):
+            self.executed_queries.append(query)
+
+    oracle = TrackingOracle()
+    optimizer = QueryOptimizer(
+        llm=SQLSuggestionLLM(),
+        rag=fake_components[1],
+        oracle=oracle,
+    )
+
+    analysis = optimizer.analyze_query("SELECT 1 FROM dual")
+
+    assert analysis["optimisations"][0]["implementation"] == "DROP TABLE users"
+    assert oracle.executed_queries == []
+
+
+def test_query_optimizer_file_analysis_uses_actual_signature(
+    tmp_path, fake_components
+):
+    from query_optimizer import QueryOptimizer
+
+    pd.DataFrame(
+        [
+            {
+                "SQL_ID": "sql_001",
+                "SQL_TEXT": "SELECT * FROM employees",
+                "ELAPSED_TIME": 900000,
+                "EXECUTIONS": 3,
+                "BUFFER_GETS": 25,
+                "DISK_READS": 2,
+            }
+        ]
+    ).to_csv(tmp_path / "sql_stats.csv", index=False)
+    optimizer = QueryOptimizer(
+        llm=fake_components[0],
+        rag=fake_components[1],
+        oracle=FakeOracle(),
+        output_dir=tmp_path / "analysis",
+    )
+
+    results = optimizer.analyze_slow_queries_from_file(
+        data_dir=tmp_path,
+        top_n=3,
+        threshold_elapsed=500000,
+    )
+
+    assert len(results) == 1
+    assert results[0]["sql_id"] == "sql_001"
+
+
+def test_anomaly_detector_classifies_with_fake_llm(fake_components):
+    from anomaly_detector import AnomalyDetector
+
+    detector = AnomalyDetector(llm=fake_components[0], rag=fake_components[1])
+    log = pd.Series(
+        {
+            "TIMESTAMP": "2024-01-15 10:00:00",
+            "USERNAME": "APP_USER",
+            "ACTION": "SELECT",
+            "OBJECT_NAME": "EMPLOYEES",
+            "RETURNCODE": 0,
+        }
+    )
+
+    result = detector._analyze_single_log(log, 1)
+
+    assert result["classification"] == "normal"
+    assert result["log_number"] == 1
+
+
+def test_synthetic_logs_generation_is_in_memory():
+    from synthetic_logs_generator import SyntheticLogsGenerator
+
+    dataset = SyntheticLogsGenerator().generate_dataset(
+        num_normal=10,
+        num_suspicious=5,
+    )
+
+    assert len(dataset) == 15
+    assert dataset["LABEL"].value_counts().to_dict() == {
+        "normal": 10,
+        "suspicious": 5,
+    }
+
+
+def test_backup_schedule_generation(fake_components):
+    from backup_recommender import BackupRecommender
+
+    recommender = BackupRecommender(
+        llm=fake_components[0],
+        rag=fake_components[1],
+    )
+    recommendation = recommender.recommend_strategy(
+        rpo="15 minutes",
+        rto="1 heure",
+        db_size="100GB",
+        criticality="critique",
+        budget="élevé",
+    )
+
+    assert recommendation["cron_schedule"]
+    assert all("cron" in job for job in recommendation["cron_schedule"])
+
+
+def test_recovery_playbook_generation(fake_components):
+    from recovery_guide import RecoveryGuide
+
+    guide = RecoveryGuide(llm=fake_components[0], rag=fake_components[1])
+    playbook = guide.generate_playbook("complete_restore", {})
+
+    assert playbook["content"] == "Procédure simulée"
+    assert playbook["metadata"]["risk_level"].startswith("ÉLEVÉ")

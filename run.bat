@@ -1,5 +1,6 @@
 @echo off
 REM Script de lancement Windows
+cd /d "%~dp0"
 
 echo ========================================
 echo  Plateforme Oracle AI
@@ -40,26 +41,19 @@ if not exist "data\documents\" mkdir data\documents
 REM Initialiser les données
 if not exist "data\oracle_exports\audit_logs.csv" (
     echo Initialisation des donnees...
-    cd src
-    python mock_oracle.py
-    python data_extractor.py
-    cd ..
+    python src\data_extractor.py --quick
 )
 
 REM Initialiser ChromaDB
 if not exist "data\chroma_db\chroma.sqlite3" (
     echo Initialisation ChromaDB...
-    cd src
-    python rag_setup.py
-    cd ..
+    python src\rag_setup.py
 )
 
 REM Générer logs synthétiques
 if not exist "data\synthetic_data\audit_logs_synthetic.csv" (
     echo Generation logs synthetiques...
-    cd src
-    python synthetic_logs_generator.py
-    cd ..
+    python src\synthetic_logs_generator.py
 )
 
 echo.
@@ -71,8 +65,7 @@ echo Appuyez sur Ctrl+C pour arreter
 echo.
 
 REM Lancer Streamlit
-cd src
-streamlit run dashboard.py --server.port=8501 --server.address=localhost
+streamlit run src\dashboard.py --server.port=8501 --server.address=localhost
 
 REM Désactiver l'environnement
 call deactivate

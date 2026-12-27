@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 import json
 from datetime import datetime
+from project_paths import ORACLE_EXPORTS_DIR
 
 # Import du connecteur Oracle
 try:
@@ -30,14 +31,19 @@ load_dotenv()
 class OracleDataExtractor:
     """Extraction de données depuis Oracle Database ou simulateur"""
     
-    def __init__(self, use_mock: bool = None, force_mode: str = None):
+    def __init__(
+        self,
+        use_mock: bool = None,
+        force_mode: str = None,
+        export_dir: Path = None,
+    ):
         """
         Args:
             use_mock: Si True, utilise le simulateur, sinon Oracle réel
                       Si None, détection automatique
             force_mode: 'oracle' ou 'mock' pour forcer le mode
         """
-        self.export_dir = Path("data/oracle_exports")
+        self.export_dir = Path(export_dir) if export_dir else ORACLE_EXPORTS_DIR
         self.export_dir.mkdir(parents=True, exist_ok=True)
         
         # Déterminer le mode
@@ -107,13 +113,7 @@ class OracleDataExtractor:
                 logger.info("💡 Basculer en mode mock avec: extractor = OracleDataExtractor(use_mock=True)")
                 raise ImportError("Oracle connector non disponible")
             
-            return OracleConnector(
-                host=os.getenv("ORACLE_HOST", "localhost"),
-                port=int(os.getenv("ORACLE_PORT", 1521)),
-                service_name=os.getenv("ORACLE_SERVICE", "XEPDB1"),
-                user=os.getenv("ORACLE_USER", "system"),
-                password=os.getenv("ORACLE_PASSWORD", "oracle")
-            )
+            return OracleConnector()
     
     def extract_all(self) -> bool:
         """

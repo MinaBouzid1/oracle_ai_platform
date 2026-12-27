@@ -1,25 +1,26 @@
-# LLM et Embedding
-anthropic==0.21.3
+# LLM providers
+anthropic==0.25.0
 openai==1.12.0
+groq==0.9.0
+
+# Retrieval and vector database
+chromadb==0.4.22
+sentence-transformers==2.3.1
 langchain==0.1.10
 langchain-community==0.0.25
 
-# Vector Database
-chromadb==0.4.22
-sentence-transformers==2.3.1
+# Oracle
+oracledb==2.0.0
 
-# Oracle Database
-
-oracledb==1.4.2
-
-# Web Framework
+# Web application
 streamlit==1.31.0
 flask==3.0.2
+plotly==5.18.0
 
-# Data Processing
+# Data processing and configuration
 pandas==2.2.0
 numpy==1.26.4
-pyyaml==6.0.1
+PyYAML==6.0.1
 
 # Testing
 pytest==8.0.1
@@ -29,15 +30,3 @@ pytest-cov==4.1.0
 python-dotenv==1.0.1
 requests==2.31.0
 loguru==0.7.2
-#groq 
-groq>=0.9.0
-anthropic>=0.25.0
-openai>=1.12.0
-oracledb>=2.0.0
-pandas>=2.0.0
-numpy>=1.24.0
-chromadb>=0.4.22
-sentence-transformers>=2.2.0
-loguru>=0.7.0
-python-dotenv>=1.0.0
-pyyaml>=6.0

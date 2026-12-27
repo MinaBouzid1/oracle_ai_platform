@@ -12,6 +12,7 @@ from typing import Dict, List, Tuple
 from loguru import logger
 import sys
 from pathlib import Path
+from project_paths import ORACLE_EXPORTS_DIR, resolve_project_path
 
 from llm_engine import LLMEngine
 from rag_setup import OracleRAGSystem
@@ -24,21 +25,23 @@ logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <
 class QueryOptimizer:
     """Analyseur et optimiseur de requêtes SQL avec IA"""
     
-    def __init__(self):
+    def __init__(self, llm=None, rag=None, oracle=None, output_dir=None):
         """
         Args:
             llm_engine: Moteur LLM pour l'analyse
             rag_system: Système RAG pour le contexte
         """
-        self.llm = LLMEngine()
-        self.rag = OracleRAGSystem()
-        self.output_dir = Path("data/oracle_exports/query_analysis")
+        self.llm = llm if llm is not None else LLMEngine()
+        self.rag = rag if rag is not None else OracleRAGSystem()
+        self.output_dir = resolve_project_path(
+            output_dir or ORACLE_EXPORTS_DIR / "query_analysis"
+        )
         self.output_dir.mkdir(parents=True, exist_ok=True)
         
         # Connecteur Oracle
-        self.oracle = OracleConnector()
+        self.oracle = oracle if oracle is not None else OracleConnector()
     
-    def load_awr_data(self, data_dir='data/oracle_exports'):
+    def load_awr_data(self, data_dir=None):
         """
         Charge les données AWR depuis les fichiers exportés
         
@@ -49,6 +52,7 @@ class QueryOptimizer:
             DataFrame avec les données AWR
         """
         try:
+            data_dir = resolve_project_path(data_dir or ORACLE_EXPORTS_DIR)
             # Chercher le fichier AWR
             awr_file = os.path.join(data_dir, 'awr_data.csv')
             
@@ -87,7 +91,7 @@ class QueryOptimizer:
             logger.error(f"❌ Erreur lors du chargement des données AWR: {e}")
             return pd.DataFrame()
     
-    def get_performance_metrics(self, data_dir='data/oracle_exports', timeframe_days=7):
+    def get_performance_metrics(self, data_dir=None, timeframe_days=7):
         """
         Récupère les métriques globales de performance
         
@@ -368,7 +372,7 @@ class QueryOptimizer:
             except Exception as e:
                 logger.error(f"❌ Erreur : {e}")
 
-    def analyze_slow_queries_from_file(self, data_dir='data/oracle_exports', top_n=5, threshold_elapsed=500000):
+    def analyze_slow_queries_from_file(self, data_dir=None, top_n=5, threshold_elapsed=500000):
         """
         Analyse les requêtes lentes à partir des fichiers exportés
         
@@ -382,7 +386,8 @@ class QueryOptimizer:
         """
         logger.info(f"🔍 Analyse des requêtes lentes depuis les fichiers...")
         
-        sql_stats_file = f"{data_dir}/sql_stats.csv"
+        data_dir = resolve_project_path(data_dir or ORACLE_EXPORTS_DIR)
+        sql_stats_file = data_dir / "sql_stats.csv"
         
         if not os.path.exists(sql_stats_file):
             logger.error(f"❌ Fichier {sql_stats_file} non trouvé")
@@ -478,37 +483,32 @@ class QueryOptimizer:
             )
             rag_context = "\n\n".join([doc['document'] for doc in context_docs])
             
-            try:
-                # Analyser avec le LLM - CORRECTION ICI
-                analysis = self.llm.analyze_query(
-                    sql_text=sql_text,  # Changé de sql_query à sql_text
-                    plan=execution_plan if execution_plan else "Plan non disponible",  # Changé de execution_plan à plan
-                    metrics=row.to_dict(),
-                    context=rag_context
+            analysis = self.llm.analyze_query(
+                sql_text=sql_text,
+                plan=execution_plan if execution_plan else "Plan non disponible",
+                metrics=row.to_dict(),
+                context=rag_context
+            )
+            if not isinstance(analysis, dict):
+                raise ValueError(
+                    f"Réponse d'analyse invalide pour la requête {sql_id}."
                 )
-                
-                # Ajouter les métriques
-                analysis['metrics'] = row.to_dict()
-                analysis['sql_text'] = sql_text
-                analysis['sql_id'] = sql_id
-                
-                results.append(analysis)
-                
-                # Afficher le résumé
-                logger.info(f"\n📋 RÉSUMÉ DE L'ANALYSE:")
-                if 'resume' in analysis:
-                    logger.info(f"   Résumé: {analysis.get('resume', 'N/A')[:200]}...")
-                elif 'explanation' in analysis:
-                    logger.info(f"   Explication: {analysis.get('explanation', 'N/A')[:200]}...")
-                
-                optimisations = analysis.get('optimisations', [])
-                if not optimisations:
-                    optimisations = analysis.get('recommendations', [])
-                
-                logger.info(f"   Optimisations proposées: {len(optimisations)}")
-                
-            except Exception as e:
-                logger.error(f"❌ Erreur lors de l'analyse de la requête {sql_id}: {e}")
+
+            analysis['metrics'] = row.to_dict()
+            analysis['sql_text'] = sql_text
+            analysis['sql_id'] = sql_id
+            results.append(analysis)
+
+            logger.info("\n📋 RÉSUMÉ DE L'ANALYSE:")
+            if 'resume' in analysis:
+                logger.info(f"   Résumé: {analysis.get('resume', 'N/A')[:200]}...")
+            elif 'explanation' in analysis:
+                logger.info(f"   Explication: {analysis.get('explanation', 'N/A')[:200]}...")
+
+            optimisations = analysis.get('optimisations', [])
+            if not optimisations:
+                optimisations = analysis.get('recommendations', [])
+            logger.info(f"   Optimisations proposées: {len(optimisations)}")
         
         return results
 
@@ -538,7 +538,7 @@ def main():
         logger.info("="*60)
         
         analyses = optimizer.analyze_slow_queries_from_file(
-            data_dir='data/oracle_exports',
+            data_dir=ORACLE_EXPORTS_DIR,
             top_n=5,
             threshold_elapsed=500000  # 0.5 seconde
         )
