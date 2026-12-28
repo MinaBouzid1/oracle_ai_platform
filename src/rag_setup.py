@@ -17,6 +17,8 @@ logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <
 
 class OracleRAGSystem:
     """Système RAG pour la plateforme Oracle"""
+
+    MIN_RELEVANCE_SCORE = 0.5
     
     def __init__(
         self,
@@ -78,7 +80,7 @@ class OracleRAGSystem:
                 self.collection = self.client.get_collection(self.collection_name)
                 logger.info(f"✅ Collection '{self.collection_name}' chargée")
                 logger.info(f"   📊 {self.collection.count()} documents existants")
-            except:
+            except chromadb.errors.InvalidCollectionException:
                 self.collection = self.client.create_collection(
                     name=self.collection_name,
                     metadata=collection_metadata,
@@ -398,10 +400,22 @@ class OracleRAGSystem:
         # Formater les résultats
         context_docs = []
         for i in range(len(results['documents'][0])):
+            distance = (
+                results['distances'][0][i]
+                if 'distances' in results
+                else None
+            )
+            if distance is None:
+                continue
+            # Normalized embeddings with Chroma's default squared-L2 metric:
+            # cosine similarity = 1 - distance / 2.
+            relevance_score = 1 - float(distance) / 2
+            if relevance_score < self.MIN_RELEVANCE_SCORE:
+                continue
             context_docs.append({
                 'document': results['documents'][0][i],
                 'metadata': results['metadatas'][0][i],
-                'distance': results['distances'][0][i] if 'distances' in results else None
+                'distance': distance
             })
         
         logger.info(f"🔍 Trouvé {len(context_docs)} documents pertinents")

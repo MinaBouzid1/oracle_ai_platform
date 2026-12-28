@@ -135,17 +135,14 @@ The offline suite uses simulated Oracle/LLM/RAG dependencies and temporary direc
 python -m pytest -q
 ```
 
-The current suite has **27 passing tests**. GitHub Actions runs it on pushes and pull requests using Python 3.10.
+The current suite has **34 passing tests**. GitHub Actions runs it on pushes and pull requests using Python 3.10.
 
 ## Security and limitations
 
 - LLM-generated SQL and RMAN examples are displayed as proposals; the application does not execute them. Review and test them before any manual use.
 - Keep credentials in the ignored `.env`; do not put secrets in exports, prompts, or committed files. Use a least-privilege Oracle account.
 - The security checks are heuristics plus model output, not a certified Oracle security scanner. The current audit reviews user and system-privilege exports; role-grant analysis is not included. The password-profile input is currently a constructed `DEFAULT` profile.
-- Chat abstains when no context is supplied and the prompt asks it not to invent unsupported facts. There is no calibrated similarity threshold for detecting a retrieved but irrelevant context.
+- Chat abstains when no context is supplied or retrieved chunks score below 0.5 cosine relevance. Chroma's default squared-L2 distance on normalized embeddings is converted with `1 - distance / 2`.
 - Retrieval scores cover only the 30-question document-ranking set. The question labels still need review; the scores do not measure answer correctness or production performance.
 - The dashboard is not a substitute for a DBA, backup validation, recovery drills, or security approval. Real Oracle connectivity and privileges vary by environment.
 
-## Next steps
-
-Review the evaluation labels, expand role/profile coverage and retrieval tests, add a calibrated relevance/abstention policy, and validate Oracle extraction and recovery recommendations in a controlled environment.

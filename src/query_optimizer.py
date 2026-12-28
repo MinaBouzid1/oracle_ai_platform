@@ -107,7 +107,22 @@ class QueryOptimizer:
             awr_data = self.load_awr_data(data_dir)
             
             if awr_data.empty:
-                return {"error": "Aucune donnée AWR disponible"}
+                data_dir = resolve_project_path(data_dir or ORACLE_EXPORTS_DIR)
+                sql_stats_file = data_dir / "sql_stats.csv"
+                if not sql_stats_file.is_file():
+                    return {
+                        "error": (
+                            "Aucune donnée de performance AWR ou sql_stats.csv "
+                            "disponible"
+                        )
+                    }
+                awr_data = pd.read_csv(sql_stats_file)
+                if "ELAPSED_TIME" not in awr_data.columns:
+                    return {
+                        "error": (
+                            "La colonne ELAPSED_TIME est absente de sql_stats.csv"
+                        )
+                    }
             
             # Calculer les métriques
             total_queries = len(awr_data)

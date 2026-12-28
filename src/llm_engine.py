@@ -91,8 +91,10 @@ class LLMEngine:
                     requests.get('http://localhost:11434', timeout=2)
                     self.model = os.getenv('OLLAMA_MODEL', 'llama2')
                     logger.success(f"✅ Ollama accessible (modèle: {self.model})")
-                except:
-                    raise ConnectionError("Ollama non accessible sur localhost:11434")
+                except requests.RequestException as error:
+                    raise ConnectionError(
+                        "Ollama non accessible sur localhost:11434"
+                    ) from error
             else:
                 raise ValueError(f"Provider inconnu : {self.provider}")
                 

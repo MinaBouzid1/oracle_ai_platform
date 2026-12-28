@@ -1,6 +1,7 @@
 """Offline tests for the Oracle AI modules."""
 
 import json
+import socket
 import sys
 from pathlib import Path
 
@@ -81,6 +82,7 @@ class MemoryCollection:
     def __init__(self):
         self.records = {}
         self.metadata = {}
+        self.query_distance = 0.1
 
     def count(self):
         return len(self.records)
@@ -109,7 +111,7 @@ class MemoryCollection:
         return {
             "documents": [[record[0] for record in records]],
             "metadatas": [[record[2] for record in records]],
-            "distances": [[0.1 for _ in records]],
+            "distances": [[self.query_distance for _ in records]],
         }
 
 
@@ -166,6 +168,77 @@ def test_rag_loads_and_retrieves_from_temporary_documents(tmp_path):
     assert results[0]["metadata"]["source"] == "oracle_indexes.txt"
     assert embedding_model.encoded[-1][0].startswith("query: ")
     assert rag.format_sources(results) == ["oracle_indexes.txt (chunk 1)"]
+
+
+@pytest.mark.parametrize(
+    ("question", "distance", "expected_result_count"),
+    [
+        ("Comment optimiser un index B-tree Oracle ?", 0.4, 1),
+        ("Quels avantages offre un index Oracle ?", 1.0, 1),
+        ("Quelle est la recette d'une tarte aux pommes ?", 1.4, 0),
+    ],
+)
+def test_rag_relevance_threshold_accepts_or_rejects_context(
+    tmp_path, question, distance, expected_result_count
+):
+    from rag_setup import OracleRAGSystem
+
+    collection = MemoryCollection()
+    collection.query_distance = distance
+    collection.upsert(
+        documents=["Un index B-tree accélère certaines recherches Oracle."],
+        embeddings=[[1.0, 0.0]],
+        metadatas=[{"source": "oracle_indexes.txt", "chunk_index": 0}],
+        ids=["oracle-indexes"],
+    )
+    rag = OracleRAGSystem(
+        persist_directory=tmp_path / "chroma",
+        collection=collection,
+        embedding_model=FakeEmbeddings(),
+    )
+
+    results = rag.retrieve_context(question, top_k=1)
+
+    assert len(results) == expected_result_count
+    if not results:
+        from llm_engine import LLMEngine
+
+        assert LLMEngine(client=object()).chat(question, []) == (
+            "Je ne sais pas : le contexte documentaire ne suffit pas pour répondre."
+        )
+
+
+@pytest.mark.parametrize(
+    ("provider", "key_name", "module_name", "client_class_name"),
+    [
+        ("openai", "OPENAI_API_KEY", "openai", "OpenAI"),
+        ("groq", "GROQ_API_KEY", "groq", "Groq"),
+        ("claude", "ANTHROPIC_API_KEY", "anthropic", "Anthropic"),
+    ],
+)
+def test_llm_engine_initializes_real_clients_without_network(
+    monkeypatch, provider, key_name, module_name, client_class_name
+):
+    import importlib
+
+    monkeypatch.setenv("LLM_PROVIDER", provider)
+    monkeypatch.setenv(key_name, "test-fake-key")
+    monkeypatch.setattr(
+        socket.socket,
+        "connect",
+        lambda *args, **kwargs: pytest.fail("Client initialization made a network call"),
+    )
+    monkeypatch.setattr(
+        socket,
+        "create_connection",
+        lambda *args, **kwargs: pytest.fail("Client initialization made a network call"),
+    )
+    from llm_engine import LLMEngine
+
+    engine = LLMEngine()
+    client_class = getattr(importlib.import_module(module_name), client_class_name)
+
+    assert type(engine.client) is client_class
 
 
 def test_rag_chunking_keeps_headings_and_overlaps_chunks():
@@ -329,6 +402,53 @@ def test_chat_refuses_without_document_context():
     assert engine.chat("Quelle est la réponse ?", [], context="") == (
         "Je ne sais pas : le contexte documentaire ne suffit pas pour répondre."
     )
+
+
+def test_home_page_displays_simulator_performance_metrics(tmp_path, monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    import dashboard_common
+    import project_paths
+    import query_optimizer
+
+    pd.DataFrame(
+        {
+            "SQL_ID": ["sql_1", "sql_2", "sql_3"],
+            "ELAPSED_TIME": [100000, 700000, 900000],
+        }
+    ).to_csv(tmp_path / "sql_stats.csv", index=False)
+    monkeypatch.setattr(project_paths, "ORACLE_EXPORTS_DIR", tmp_path)
+
+    class HomeLLM:
+        provider = "test"
+
+    class HomeCollection:
+        def count(self):
+            return 0
+
+    class HomeRAG:
+        collection = HomeCollection()
+
+    class OfflineOracle:
+        connection = None
+
+    def initialize_page(_page_title):
+        import streamlit as st
+
+        st.session_state.security_results = None
+        return {"llm": HomeLLM(), "rag": HomeRAG()}
+
+    monkeypatch.setattr(dashboard_common, "initialize_page", initialize_page)
+    monkeypatch.setattr(query_optimizer, "OracleConnector", OfflineOracle)
+    app = AppTest.from_file(
+        str(Path(__file__).resolve().parent.parent / "src" / "dashboard.py")
+    ).run(timeout=20)
+
+    assert not app.exception
+    metrics = {metric.label: metric.value for metric in app.get("metric")}
+    assert metrics["Requêtes analysées"] == "3"
+    assert metrics["Requêtes lentes"] == "2"
+    assert metrics["Temps total"] == "1.70 s"
 
 
 def test_retrieval_evaluation_dataset_and_metrics():
