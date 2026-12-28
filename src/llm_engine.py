@@ -85,16 +85,11 @@ class LLMEngine:
                 logger.success(f"✅ Client Groq initialisé (modèle: {self.model})")
                 
             elif self.provider == 'ollama':
-                import requests
-                # Vérifier si Ollama est accessible
-                try:
-                    requests.get('http://localhost:11434', timeout=2)
-                    self.model = os.getenv('OLLAMA_MODEL', 'llama2')
-                    logger.success(f"✅ Ollama accessible (modèle: {self.model})")
-                except requests.RequestException as error:
-                    raise ConnectionError(
-                        "Ollama non accessible sur localhost:11434"
-                    ) from error
+                self.model = os.getenv('OLLAMA_MODEL', 'llama2')
+                logger.info(
+                    f"Client Ollama configuré (modèle: {self.model}); "
+                    "la connexion sera vérifiée lors d'une génération."
+                )
             else:
                 raise ValueError(f"Provider inconnu : {self.provider}")
                 

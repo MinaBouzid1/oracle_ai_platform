@@ -129,6 +129,24 @@ def test_mock_oracle_connection():
     assert oracle.connected is False
 
 
+def test_oracle_connector_fetches_only_password_profile_limits(monkeypatch):
+    from oracle_connector import OracleConnector
+
+    connector = OracleConnector(user="demo", password="not-used")
+    captured = {}
+    monkeypatch.setattr(
+        connector,
+        "execute_query",
+        lambda query: captured.update({"query": query}) or pd.DataFrame(),
+    )
+
+    connector.get_password_profiles()
+
+    assert "FROM DBA_PROFILES" in captured["query"]
+    assert "RESOURCE_TYPE = 'PASSWORD'" in captured["query"]
+    assert "DBA_USERS" in captured["query"]
+
+
 def test_data_extraction_writes_only_to_temporary_directory(tmp_path):
     from data_extractor import OracleDataExtractor
 
@@ -139,9 +157,36 @@ def test_data_extraction_writes_only_to_temporary_directory(tmp_path):
     assert (export_dir / "audit_logs.csv").is_file()
     assert (export_dir / "sql_stats.csv").is_file()
     assert (export_dir / "extraction_metadata.json").is_file()
+    assert (export_dir / "security_config_profiles.csv").is_file()
 
     metadata = json.loads((export_dir / "extraction_metadata.json").read_text())
     assert metadata["extraction_mode"] == "mock"
+    profiles = pd.read_csv(export_dir / "security_config_profiles.csv")
+    assert {"PROFILE", "RESOURCE_NAME", "LIMIT"} <= set(profiles.columns)
+
+
+def test_quick_mock_extraction_does_not_probe_real_oracle(monkeypatch):
+    import data_extractor
+
+    calls = []
+
+    class StubExtractor:
+        def __init__(self, force_mode=None):
+            calls.append(force_mode)
+
+        def extract_all(self):
+            return True
+
+    monkeypatch.setattr(data_extractor, "OracleDataExtractor", StubExtractor)
+    monkeypatch.setattr(
+        sys,
+        "argv",
+        ["data_extractor.py", "--quick", "--mode", "mock"],
+    )
+
+    data_extractor.main()
+
+    assert calls == ["mock"]
 
 
 def test_rag_loads_and_retrieves_from_temporary_documents(tmp_path):
@@ -170,21 +215,79 @@ def test_rag_loads_and_retrieves_from_temporary_documents(tmp_path):
     assert rag.format_sources(results) == ["oracle_indexes.txt (chunk 1)"]
 
 
+def test_rag_creates_missing_collection_with_real_chromadb(
+    tmp_path, monkeypatch
+):
+    import chromadb
+    from chromadb.config import Settings
+
+    import rag_setup
+    from rag_setup import OracleRAGSystem
+
+    documents_dir = tmp_path / "documents"
+    documents_dir.mkdir()
+    monkeypatch.setattr(rag_setup, "DOCUMENTS_DIR", documents_dir)
+    persist_directory = tmp_path / "chroma"
+    client = chromadb.PersistentClient(
+        path=str(persist_directory),
+        settings=Settings(anonymized_telemetry=False, allow_reset=True),
+    )
+    with pytest.raises(ValueError, match="does not exist"):
+        client.get_collection("oracle_knowledge")
+
+    try:
+        rag = OracleRAGSystem(
+            persist_directory=persist_directory,
+            client=client,
+            embedding_model=FakeEmbeddings(),
+        )
+
+        assert rag.collection.name == "oracle_knowledge"
+        assert client.get_collection("oracle_knowledge").name == "oracle_knowledge"
+    finally:
+        client._system.stop()
+
+
+def test_rag_does_not_hide_unrelated_collection_value_error(tmp_path):
+    from rag_setup import OracleRAGSystem
+
+    class BrokenClient:
+        def get_collection(self, name):
+            raise ValueError("invalid collection configuration")
+
+        def create_collection(self, name, metadata):
+            pytest.fail("Should not create a collection for unrelated errors")
+
+    with pytest.raises(ValueError, match="invalid collection configuration"):
+        OracleRAGSystem(
+            persist_directory=tmp_path / "chroma",
+            client=BrokenClient(),
+            embedding_model=FakeEmbeddings(),
+        )
+
+
 @pytest.mark.parametrize(
-    ("question", "distance", "expected_result_count"),
+    ("question", "score_position", "expected_result_count"),
     [
-        ("Comment optimiser un index B-tree Oracle ?", 0.4, 1),
-        ("Quels avantages offre un index Oracle ?", 1.0, 1),
-        ("Quelle est la recette d'une tarte aux pommes ?", 1.4, 0),
+        ("Comment optimiser un index B-tree Oracle ?", "above", 1),
+        ("Quels avantages offre un index Oracle ?", "at", 1),
+        ("Quelle est la recette d'une tarte aux pommes ?", "below", 0),
     ],
 )
 def test_rag_relevance_threshold_accepts_or_rejects_context(
-    tmp_path, question, distance, expected_result_count
+    tmp_path, question, score_position, expected_result_count
 ):
     from rag_setup import OracleRAGSystem
 
     collection = MemoryCollection()
-    collection.query_distance = distance
+    threshold = OracleRAGSystem.MIN_RELEVANCE_SCORE
+    if score_position == "above":
+        score = threshold + (1 - threshold) / 2
+    elif score_position == "at":
+        score = threshold
+    else:
+        score = threshold / 2
+    collection.query_distance = 2 * (1 - score)
     collection.upsert(
         documents=["Un index B-tree accélère certaines recherches Oracle."],
         embeddings=[[1.0, 0.0]],
@@ -239,6 +342,18 @@ def test_llm_engine_initializes_real_clients_without_network(
     client_class = getattr(importlib.import_module(module_name), client_class_name)
 
     assert type(engine.client) is client_class
+
+
+def test_ollama_configuration_does_not_require_running_server(monkeypatch):
+    monkeypatch.setenv("LLM_PROVIDER", "ollama")
+    monkeypatch.setenv("OLLAMA_MODEL", "llama2")
+    from llm_engine import LLMEngine
+
+    engine = LLMEngine()
+
+    assert engine.provider == "ollama"
+    assert engine.client is None
+    assert engine.model == "llama2"
 
 
 def test_rag_chunking_keeps_headings_and_overlaps_chunks():
@@ -469,6 +584,26 @@ def test_retrieval_evaluation_dataset_and_metrics():
     assert metrics == {"hit_at_3": 1.0, "hit_at_5": 1.0, "mrr": 0.75}
 
 
+def test_hybrid_evaluation_requires_no_metric_regressions_to_keep_candidate():
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "eval"))
+    from evaluate_hybrid_retrieval import is_non_regressive
+
+    dense = {"hit_at_3": 0.8, "hit_at_5": 0.8, "mrr": 0.75}
+    hybrid_tradeoff = {"hit_at_3": 0.8, "hit_at_5": 0.833, "mrr": 0.718}
+    hybrid_improvement = {"hit_at_3": 0.8, "hit_at_5": 0.833, "mrr": 0.751}
+
+    assert not is_non_regressive(dense, hybrid_tradeoff)
+    assert is_non_regressive(dense, hybrid_improvement)
+
+
+def test_oracle_demo_benchmark_contains_only_five_select_queries():
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
+    from oracle_demo_queries import QUERIES
+
+    assert len(QUERIES) == 5
+    assert all(query.lstrip().startswith("SELECT") for query in QUERIES.values())
+
+
 def test_security_audit_uses_temporary_exports_and_saves_report(
     tmp_path, fake_components
 ):
@@ -495,6 +630,67 @@ def test_security_audit_uses_temporary_exports_and_saves_report(
     assert result["score_global"] == 80
     assert result["audits"]["users"]["score_securite"] == 80
     assert list((tmp_path / "reports").glob("security_audit_*.json"))
+
+
+def test_security_audit_includes_exported_roles_and_password_profiles(
+    tmp_path, fake_components
+):
+    from security_audit import SecurityAuditor
+
+    llm, rag = fake_components
+    pd.DataFrame(
+        [
+            {
+                "USERNAME": "APP_USER",
+                "ACCOUNT_STATUS": "OPEN",
+                "PROFILE": "APP_PROFILE",
+                "CREATED": "2024-01-01",
+            }
+        ]
+    ).to_csv(tmp_path / "security_config_users.csv", index=False)
+    pd.DataFrame(
+        [{"GRANTEE": "APP_USER", "PRIVILEGE": "CREATE SESSION", "ADMIN_OPTION": "NO"}]
+    ).to_csv(tmp_path / "security_config_privileges.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "GRANTEE": "APP_USER",
+                "GRANTED_ROLE": "APP_READ_ROLE",
+                "ADMIN_OPTION": "NO",
+                "DEFAULT_ROLE": "YES",
+            },
+            {
+                "GRANTEE": "APP_USER",
+                "GRANTED_ROLE": "DBA",
+                "ADMIN_OPTION": "YES",
+                "DEFAULT_ROLE": "YES",
+            },
+        ]
+    ).to_csv(tmp_path / "user_roles.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "PROFILE": "APP_PROFILE",
+                "RESOURCE_NAME": "FAILED_LOGIN_ATTEMPTS",
+                "LIMIT": "5",
+            },
+            {
+                "PROFILE": "APP_PROFILE",
+                "RESOURCE_NAME": "PASSWORD_LIFE_TIME",
+                "LIMIT": "90",
+            },
+        ]
+    ).to_csv(tmp_path / "security_config_profiles.csv", index=False)
+
+    result = SecurityAuditor(llm=llm, rag=rag).audit_full(tmp_path)
+
+    assert result["audits"]["roles"]["nombre_enregistrements_audites"] == 2
+    assert result["audits"]["roles"]["risques"][0]["titre"].startswith(
+        "Rôle Oracle sensible"
+    )
+    assert result["audits"]["profiles"]["nombre_enregistrements_audites"] == 2
+    assert "PASSWORD_LIFE_TIME" in llm.security_inputs["profiles"][0]
+    assert llm.security_inputs["roles"][0]["roles"][1]["GRANTED_ROLE"] == "DBA"
 
 
 def test_security_audit_processes_every_user_and_privilege_in_batches(

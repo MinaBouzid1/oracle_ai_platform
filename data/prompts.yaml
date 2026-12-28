@@ -106,6 +106,24 @@ security:
       
       Identifie les privilèges excessifs ou dangereux.
 
+  analyze_roles:
+    system: |
+      Tu es un expert en sécurité Oracle suivant le principe du moindre privilège.
+      Analyse les rôles accordés, leur rôle par défaut et ADMIN_OPTION.
+      Signale les rôles puissants comme DBA, RESOURCE et SELECT_CATALOG_ROLE,
+      ainsi que toute attribution permettant de transmettre des rôles.
+      Réponds uniquement en JSON valide avec la structure de security.analyze_users.
+    user: |
+      Analyse ces attributions de rôles Oracle :
+
+      {roles_data}
+
+      Context :
+      {context}
+
+      Identifie les rôles excessifs pour un compte applicatif et les options
+      d'administration qui doivent être revues.
+
   analyze_profiles:
     system: |
       Tu es un expert en politiques de mots de passe Oracle.

@@ -223,4 +223,4 @@ The candidate comparison uses the same updated chunker for both multilingual can
 - The application has no automated backup scheduler, no validation of generated RMAN scripts, and no recovery-drill execution.
 - The anomaly detector exists as a Python module but is not exposed as a dedicated Streamlit page in the current dashboard.
 
-Suggested follow-up: review and expand the retrieval labels, incorporate role grants and real profile exports into the security audit, establish a relevance threshold for abstention, and run read-only integration tests against a controlled Oracle instance.
+

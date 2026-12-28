@@ -1,0 +1,21 @@
+services:
+  oracle-xe:
+    image: gvenzl/oracle-xe:21.3.0-slim
+    environment:
+      ORACLE_PASSWORD: ${ORACLE_SYSTEM_PASSWORD:?Set ORACLE_SYSTEM_PASSWORD in .env}
+      DEMO_OWNER_PASSWORD: ${DEMO_OWNER_PASSWORD:?Set DEMO_OWNER_PASSWORD in .env}
+      APP_READONLY_PASSWORD: ${APP_READONLY_PASSWORD:?Set APP_READONLY_PASSWORD in .env}
+    ports:
+      - "127.0.0.1:1521:1521"
+    volumes:
+      - oracle_xe_data:/opt/oracle/oradata
+      - ./scripts/oracle_demo_init.sh:/container-entrypoint-initdb.d/10_oracle_demo_init.sh:ro
+    healthcheck:
+      test: ["CMD", "healthcheck.sh"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 2m
+
+volumes:
+  oracle_xe_data:

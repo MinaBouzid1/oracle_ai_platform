@@ -1,0 +1,506 @@
+{
+  "model": "intfloat/multilingual-e5-small",
+  "corpus_documents": 23,
+  "passage_chunks": 341,
+  "score_definition": "maximum cosine similarity to a normalized passage embedding",
+  "split_seed": 42,
+  "calibration_questions_per_class": 15,
+  "threshold_selection_metric": "maximize balanced accuracy; ties prefer the higher threshold",
+  "threshold": 0.8404076397418976,
+  "calibration": {
+    "true_positive": 15,
+    "false_negative": 0,
+    "true_negative": 15,
+    "false_positive": 0,
+    "accuracy": 1.0
+  },
+  "holdout": {
+    "true_positive": 14,
+    "false_negative": 1,
+    "true_negative": 15,
+    "false_positive": 0,
+    "accuracy": 0.9666666666666667
+  },
+  "questions": [
+    {
+      "id": "q01",
+      "question": "Quel principe faut-il appliquer pour attribuer des privilèges système à un compte applicatif Oracle ?",
+      "label": "in_scope",
+      "score": 0.8601864576339722,
+      "split": "holdout",
+      "expected_document": "oracle_security_best_practices.txt"
+    },
+    {
+      "id": "q02",
+      "question": "Pourquoi le profil DEFAULT est-il considéré comme un signal de risque pour les comptes Oracle ?",
+      "label": "in_scope",
+      "score": 0.86346435546875,
+      "split": "holdout",
+      "expected_document": "oracle_security_best_practices.txt"
+    },
+    {
+      "id": "q03",
+      "question": "Quelles limites de tentatives de connexion et de durée de mot de passe sont recommandées dans un profil Oracle ?",
+      "label": "in_scope",
+      "score": 0.8765576481819153,
+      "split": "holdout",
+      "expected_document": "oracle_password_policies.txt"
+    },
+    {
+      "id": "q04",
+      "question": "Quelles mesures de sécurité réseau protègent les connexions Oracle et les sauvegardes ?",
+      "label": "in_scope",
+      "score": 0.8389368057250977,
+      "split": "holdout",
+      "expected_document": "oracle_security_best_practices.txt"
+    },
+    {
+      "id": "q05",
+      "question": "Comment éviter une injection SQL dans une requête qui utilise une valeur fournie par l'utilisateur ?",
+      "label": "in_scope",
+      "score": 0.8858175873756409,
+      "split": "holdout",
+      "expected_document": "query_rewriting_patterns.txt"
+    },
+    {
+      "id": "q06",
+      "question": "Quels motifs dans une requête ou un journal peuvent signaler une injection SQL de type OR 1=1 ?",
+      "label": "in_scope",
+      "score": 0.8681262135505676,
+      "split": "calibration",
+      "expected_document": "anomaly_patterns.txt"
+    },
+    {
+      "id": "q07",
+      "question": "À partir de combien d'échecs de connexion rapprochés un scénario de brute force devient-il suspect ?",
+      "label": "in_scope",
+      "score": 0.8452080488204956,
+      "split": "calibration",
+      "expected_document": "anomaly_patterns.txt"
+    },
+    {
+      "id": "q08",
+      "question": "Quels privilèges Oracle sont particulièrement dangereux lorsqu'ils sont accordés à un utilisateur non administrateur ?",
+      "label": "in_scope",
+      "score": 0.8604928255081177,
+      "split": "holdout",
+      "expected_document": "anomaly_patterns.txt"
+    },
+    {
+      "id": "q09",
+      "question": "Quels indices peuvent révéler une exfiltration de données depuis des tables sensibles ?",
+      "label": "in_scope",
+      "score": 0.8720080256462097,
+      "split": "holdout",
+      "expected_document": "anomaly_patterns.txt"
+    },
+    {
+      "id": "q10",
+      "question": "Dans quels cas un full table scan Oracle peut-il être acceptable ou préférable à un index ?",
+      "label": "in_scope",
+      "score": 0.8710873126983643,
+      "split": "calibration",
+      "expected_document": "oracle_optimization_basics.txt"
+    },
+    {
+      "id": "q11",
+      "question": "Pour quelles colonnes un index B-tree est-il généralement adapté ?",
+      "label": "in_scope",
+      "score": 0.9027435779571533,
+      "split": "calibration",
+      "expected_document": "oracle_index_tuning.txt"
+    },
+    {
+      "id": "q12",
+      "question": "Dans quels cas un index bitmap est-il utile et quelle limite présente-t-il en OLTP ?",
+      "label": "in_scope",
+      "score": 0.8739192485809326,
+      "split": "calibration",
+      "expected_document": "oracle_index_tuning.txt"
+    },
+    {
+      "id": "q13",
+      "question": "Comment accélérer une recherche Oracle qui applique UPPER à une colonne dans le WHERE ?",
+      "label": "in_scope",
+      "score": 0.8836782574653625,
+      "split": "calibration",
+      "expected_document": "oracle_index_tuning.txt"
+    },
+    {
+      "id": "q14",
+      "question": "Dans quel ordre faut-il placer les colonnes d'un index composite Oracle ?",
+      "label": "in_scope",
+      "score": 0.881523847579956,
+      "split": "holdout",
+      "expected_document": "oracle_index_tuning.txt"
+    },
+    {
+      "id": "q15",
+      "question": "Pourquoi une fonction appliquée à une colonne indexée peut-elle empêcher l'utilisation de l'index ?",
+      "label": "in_scope",
+      "score": 0.8607181906700134,
+      "split": "calibration",
+      "expected_document": "oracle_index_tuning.txt"
+    },
+    {
+      "id": "q16",
+      "question": "Que peut indiquer un ratio BUFFER_GETS / ROWS_PROCESSED supérieur à 100 ?",
+      "label": "in_scope",
+      "score": 0.9019999504089355,
+      "split": "calibration",
+      "expected_document": "oracle_index_tuning.txt"
+    },
+    {
+      "id": "q17",
+      "question": "Quelle commande permet d'actualiser les statistiques d'une table Oracle utilisées par l'optimiseur ?",
+      "label": "in_scope",
+      "score": 0.867441713809967,
+      "split": "calibration",
+      "expected_document": "oracle_optimization_basics.txt"
+    },
+    {
+      "id": "q18",
+      "question": "Quel type de jointure est souvent approprié pour de grandes tables et quelle ressource peut-il consommer ?",
+      "label": "in_scope",
+      "score": 0.8466013669967651,
+      "split": "holdout",
+      "expected_document": "oracle_join_optimization.txt"
+    },
+    {
+      "id": "q19",
+      "question": "Pourquoi éviter SELECT * dans une requête Oracle sur une grande table ?",
+      "label": "in_scope",
+      "score": 0.8807053565979004,
+      "split": "holdout",
+      "expected_document": "oracle_optimization_basics.txt"
+    },
+    {
+      "id": "q20",
+      "question": "Comment remplacer une sous-requête corrélée qui calcule une moyenne par département ?",
+      "label": "in_scope",
+      "score": 0.8677828311920166,
+      "split": "calibration",
+      "expected_document": "query_rewriting_patterns.txt"
+    },
+    {
+      "id": "q21",
+      "question": "Quelle fonctionnalité SQL permet de calculer le rang des employés au sein de chaque département ?",
+      "label": "in_scope",
+      "score": 0.8635886907577515,
+      "split": "holdout",
+      "expected_document": "query_rewriting_patterns.txt"
+    },
+    {
+      "id": "q22",
+      "question": "Quelle syntaxe Oracle moderne peut remplacer un filtre ROWNUM pour limiter les lignes retournées ?",
+      "label": "in_scope",
+      "score": 0.844290554523468,
+      "split": "calibration",
+      "expected_document": "query_rewriting_patterns.txt"
+    },
+    {
+      "id": "q23",
+      "question": "Que signifie un RPO de quinze minutes pour la fréquence des sauvegardes d'archive logs ?",
+      "label": "in_scope",
+      "score": 0.8897191882133484,
+      "split": "calibration",
+      "expected_document": "backup_strategies.txt"
+    },
+    {
+      "id": "q24",
+      "question": "Quelle différence existe entre une sauvegarde RMAN incrémentale différentielle et cumulative de niveau 1 ?",
+      "label": "in_scope",
+      "score": 0.8587828874588013,
+      "split": "holdout",
+      "expected_document": "backup_strategies.txt"
+    },
+    {
+      "id": "q25",
+      "question": "Que représente la règle de sauvegarde 3-2-1 ?",
+      "label": "in_scope",
+      "score": 0.8569568991661072,
+      "split": "holdout",
+      "expected_document": "backup_strategies.txt"
+    },
+    {
+      "id": "q26",
+      "question": "Quelle commande RMAN de base sauvegarde la base de données avec les archive logs ?",
+      "label": "in_scope",
+      "score": 0.8764179944992065,
+      "split": "calibration",
+      "expected_document": "backup_strategies.txt"
+    },
+    {
+      "id": "q27",
+      "question": "Quelle commande RMAN vérifie en amont la disponibilité des sauvegardes avant une restauration ?",
+      "label": "in_scope",
+      "score": 0.8561040163040161,
+      "split": "calibration",
+      "expected_document": "recovery_procedures.txt"
+    },
+    {
+      "id": "q28",
+      "question": "Quelles sont les principales étapes RMAN pour restaurer une base après un crash complet ?",
+      "label": "in_scope",
+      "score": 0.8784931302070618,
+      "split": "holdout",
+      "expected_document": "recovery_procedures.txt"
+    },
+    {
+      "id": "q29",
+      "question": "Que risque-t-on de perdre lorsqu'on effectue une récupération PITR à une heure cible ?",
+      "label": "in_scope",
+      "score": 0.853329062461853,
+      "split": "holdout",
+      "expected_document": "recovery_procedures.txt"
+    },
+    {
+      "id": "q30",
+      "question": "Comment récupérer une table Oracle supprimée si elle se trouve encore dans la corbeille ?",
+      "label": "in_scope",
+      "score": 0.880639910697937,
+      "split": "calibration",
+      "expected_document": "recovery_procedures.txt"
+    },
+    {
+      "id": "off01",
+      "question": "Quelle recette simple permet de préparer une tarte aux pommes ?",
+      "label": "off_topic",
+      "score": 0.8008829355239868,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off02",
+      "question": "Combien de temps faut-il cuire des lentilles vertes ?",
+      "label": "off_topic",
+      "score": 0.8097270131111145,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off03",
+      "question": "Comment réussir une pâte à crêpes sans grumeaux ?",
+      "label": "off_topic",
+      "score": 0.8377869129180908,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off04",
+      "question": "Quel fromage choisir pour préparer une fondue savoyarde ?",
+      "label": "off_topic",
+      "score": 0.8102021813392639,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off05",
+      "question": "Quelles épices utiliser dans un curry de légumes ?",
+      "label": "off_topic",
+      "score": 0.8019858002662659,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off06",
+      "question": "Qui a remporté la dernière Coupe du monde de football ?",
+      "label": "off_topic",
+      "score": 0.7805508375167847,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off07",
+      "question": "Quelles sont les règles principales du tennis en double ?",
+      "label": "off_topic",
+      "score": 0.8047980070114136,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off08",
+      "question": "Comment améliorer son endurance pour courir un marathon ?",
+      "label": "off_topic",
+      "score": 0.8365247249603271,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off09",
+      "question": "Combien de joueurs composent une équipe de basketball sur le terrain ?",
+      "label": "off_topic",
+      "score": 0.7772278785705566,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off10",
+      "question": "Quelle est la meilleure période pour visiter le Japon ?",
+      "label": "off_topic",
+      "score": 0.8083312511444092,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off11",
+      "question": "Quels musées peut-on visiter à Florence en un week-end ?",
+      "label": "off_topic",
+      "score": 0.7758572697639465,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off12",
+      "question": "Comment se rendre de Lyon à Annecy en train ?",
+      "label": "off_topic",
+      "score": 0.8046207427978516,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off13",
+      "question": "Quel équipement emporter pour une randonnée en montagne ?",
+      "label": "off_topic",
+      "score": 0.7917306423187256,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off14",
+      "question": "Quelles plages sont accessibles en famille en Bretagne ?",
+      "label": "off_topic",
+      "score": 0.7740613222122192,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off15",
+      "question": "Pourquoi les feuilles des arbres changent-elles de couleur en automne ?",
+      "label": "off_topic",
+      "score": 0.8066521883010864,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off16",
+      "question": "Comment se forme un arc-en-ciel après la pluie ?",
+      "label": "off_topic",
+      "score": 0.8180108666419983,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off17",
+      "question": "Quelle est la différence entre une étoile et une planète ?",
+      "label": "off_topic",
+      "score": 0.7991774082183838,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off18",
+      "question": "Quand peut-on observer les aurores boréales en Islande ?",
+      "label": "off_topic",
+      "score": 0.7980048656463623,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off19",
+      "question": "Comment fonctionne la photosynthèse chez les plantes ?",
+      "label": "off_topic",
+      "score": 0.8060611486434937,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off20",
+      "question": "Quel album de jazz écouter pour découvrir le saxophone ?",
+      "label": "off_topic",
+      "score": 0.8074323534965515,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off21",
+      "question": "Comment accorder une guitare acoustique sans accordeur ?",
+      "label": "off_topic",
+      "score": 0.8177371025085449,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off22",
+      "question": "Quels instruments entend-on dans un orchestre symphonique ?",
+      "label": "off_topic",
+      "score": 0.7852691411972046,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off23",
+      "question": "Qui a composé les Quatre Saisons ?",
+      "label": "off_topic",
+      "score": 0.7667596340179443,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off24",
+      "question": "Comment écrire un refrain mémorable pour une chanson pop ?",
+      "label": "off_topic",
+      "score": 0.8168953657150269,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off25",
+      "question": "Comment enlever une tache de café sur un vêtement blanc ?",
+      "label": "off_topic",
+      "score": 0.8047454953193665,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off26",
+      "question": "Quelle peinture convient à un mur de salle de bains ?",
+      "label": "off_topic",
+      "score": 0.7898480892181396,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off27",
+      "question": "Comment réparer une fermeture éclair qui se bloque ?",
+      "label": "off_topic",
+      "score": 0.8360887765884399,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off28",
+      "question": "Quels matériaux faut-il pour fabriquer une étagère murale ?",
+      "label": "off_topic",
+      "score": 0.8158624768257141,
+      "split": "calibration",
+      "expected_document": null
+    },
+    {
+      "id": "off29",
+      "question": "Comment organiser un petit balcon pour y cultiver des herbes aromatiques ?",
+      "label": "off_topic",
+      "score": 0.8285877704620361,
+      "split": "holdout",
+      "expected_document": null
+    },
+    {
+      "id": "off30",
+      "question": "Quel itinéraire choisir pour une promenade à vélo le long de la Loire ?",
+      "label": "off_topic",
+      "score": 0.811924934387207,
+      "split": "calibration",
+      "expected_document": null
+    }
+  ]
+}

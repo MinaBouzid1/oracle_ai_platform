@@ -4,11 +4,25 @@ An academic Oracle administration assistant that combines a Streamlit interface,
 
 ## What it does
 
-- **Security:** reviews exported user and system-privilege rows in batches, combines deterministic checks with LLM findings, and saves a JSON report.
+- **Security:** reviews exported accounts, system privileges, role grants, and password profiles in batches, combines deterministic checks with LLM findings, and saves a JSON report.
 - **Performance:** reads SQL statistics and optional AWR exports, then displays LLM optimization suggestions for DBA review.
 - **Backup and recovery:** produces rule-based RMAN strategy suggestions and recovery guidance.
 - **Oracle assistant:** searches the local knowledge base and displays retrieved document sources with each answer.
 - **Simulator:** generates sample exports without connecting to Oracle. A real Oracle connection is optional for data extraction.
+
+## Current screenshots
+
+Captured from the running Streamlit app using simulator data:
+
+| Home | Performance |
+|---|---|
+| ![Home dashboard with simulator metrics](images/current-home.png) | ![Performance page with simulator metrics](images/current-performance.png) |
+
+| Security | Oracle assistant |
+|---|---|
+| ![Security audit page](images/current-security.png) | ![Oracle assistant page](images/current-assistant.png) |
+
+See the [five-minute demo scenario](docs/demo.md).
 
 ## Architecture
 
@@ -127,6 +141,30 @@ E5 is the configured candidate because it had the best MRR and Hit@3 among the c
 python eval/evaluate_retrieval.py --output eval/results.json
 ```
 
+## Current evaluation results
+
+| Evaluation | Dataset / method | Result |
+|---|---|---|
+| Dense retrieval | E5; 30 French ranking questions | Hit@3 80.0%; Hit@5 80.0%; MRR 75.1% |
+| Hybrid candidate | Dense vs. BM25/RRF on the same set | Hybrid Hit@3 80.0%, Hit@5 83.3%, MRR 71.8%; not retained because MRR regressed from dense's 75.1% |
+| Relevance cutoff | E5; 30-question holdout (15 in-scope, 15 off-topic); cutoff 0.840408 | 29/30 correct (96.7%): 14/15 in-scope accepted, 15/15 off-topic rejected |
+| Oracle XE before-index baseline | Five static SELECTs; five timed runs per query | All observed plans used full table scans; medians below |
+| Automated tests | `python -m pytest -q` | 42 passed; one third-party deprecation warning |
+
+**Question-review status:** the 30-question retrieval-ranking labels are still draft and have not been confirmed as reviewed by the user. The separate relevance calibration used 30 in-scope and 30 off-topic French questions; it does not establish that the ranking labels were user-reviewed. The answer-evaluation sheet is also ungraded.
+
+The Oracle XE timings are a local demo baseline, not production performance. No after-index measurements are available because no candidate index was manually approved and applied.
+
+| Query | Plan observed before index | Median |
+|---|---|---:|
+| Q1 recent orders by status | Full scan of `ORDERS` | 16.477 ms |
+| Q2 pending orders by customer | Full scan of `ORDERS` | 39.478 ms |
+| Q3 North-region recent sales | Full scans of `CUSTOMERS` and `ORDERS` | 16.845 ms |
+| Q4 product order counts | Full scan of `ORDER_ITEMS` | 14.445 ms |
+| Q5 high-value recent orders | Full scan of `ORDERS` | 81.970 ms |
+
+The raw Oracle plans and timings are in [eval/oracle_performance_before.json](./eval/oracle_performance_before.json). Candidate index DDLs are comments in [scripts/oracle_demo_index_candidates.sql](./scripts/oracle_demo_index_candidates.sql); the benchmark never applies them.
+
 ## Tests
 
 The offline suite uses simulated Oracle/LLM/RAG dependencies and temporary directories:
@@ -135,14 +173,14 @@ The offline suite uses simulated Oracle/LLM/RAG dependencies and temporary direc
 python -m pytest -q
 ```
 
-The current suite has **34 passing tests**. GitHub Actions runs it on pushes and pull requests using Python 3.10.
+The current suite has **42 passing tests**. GitHub Actions runs it on pushes and pull requests using Python 3.10.
 
 ## Security and limitations
 
 - LLM-generated SQL and RMAN examples are displayed as proposals; the application does not execute them. Review and test them before any manual use.
 - Keep credentials in the ignored `.env`; do not put secrets in exports, prompts, or committed files. Use a least-privilege Oracle account.
-- The security checks are heuristics plus model output, not a certified Oracle security scanner. The current audit reviews user and system-privilege exports; role-grant analysis is not included. The password-profile input is currently a constructed `DEFAULT` profile.
-- Chat abstains when no context is supplied or retrieved chunks score below 0.5 cosine relevance. Chroma's default squared-L2 distance on normalized embeddings is converted with `1 - distance / 2`.
+- The security checks are heuristics plus model output, not a certified Oracle security scanner. Real Oracle extraction exports account roles and password-profile limits from `DBA_ROLE_PRIVS` and `DBA_PROFILES`; the simulator produces separate synthetic fixtures.
+- Chat abstains when no context is supplied or retrieved chunks score below 0.840408 cosine relevance. Chroma's default squared-L2 distance on normalized embeddings is converted with `1 - distance / 2`. The cutoff was selected on 30 French calibration questions and measured on a separate 30-question holdout; run `python eval/calibrate_relevance.py` to reproduce the scores in `eval/relevance_threshold_results.json`.
 - Retrieval scores cover only the 30-question document-ranking set. The question labels still need review; the scores do not measure answer correctness or production performance.
 - The dashboard is not a substitute for a DBA, backup validation, recovery drills, or security approval. Real Oracle connectivity and privileges vary by environment.
 

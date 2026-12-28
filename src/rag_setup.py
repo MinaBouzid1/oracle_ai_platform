@@ -18,7 +18,7 @@ logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <
 class OracleRAGSystem:
     """Système RAG pour la plateforme Oracle"""
 
-    MIN_RELEVANCE_SCORE = 0.5
+    MIN_RELEVANCE_SCORE = 0.8404076397418976
     
     def __init__(
         self,
@@ -80,7 +80,9 @@ class OracleRAGSystem:
                 self.collection = self.client.get_collection(self.collection_name)
                 logger.info(f"✅ Collection '{self.collection_name}' chargée")
                 logger.info(f"   📊 {self.collection.count()} documents existants")
-            except chromadb.errors.InvalidCollectionException:
+            except ValueError as error:
+                if "does not exist" not in str(error).lower():
+                    raise
                 self.collection = self.client.create_collection(
                     name=self.collection_name,
                     metadata=collection_metadata,

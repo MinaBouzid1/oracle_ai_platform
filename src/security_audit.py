@@ -25,6 +25,7 @@ class SecurityAuditor:
 
     USER_BATCH_SIZE = 10
     PRIVILEGE_BATCH_SIZE = 20
+    ROLE_BATCH_SIZE = 20
     DANGEROUS_PRIVILEGES = (
         "DBA",
         "SYSDBA",
@@ -40,6 +41,16 @@ class SecurityAuditor:
         "CREATE ANY ",
         "EXEMPT ACCESS POLICY",
     )
+    DANGEROUS_ROLES = {
+        "DBA",
+        "RESOURCE",
+        "EXP_FULL_DATABASE",
+        "IMP_FULL_DATABASE",
+        "DATAPUMP_EXP_FULL_DATABASE",
+        "DATAPUMP_IMP_FULL_DATABASE",
+        "SELECT_CATALOG_ROLE",
+        "SCHEDULER_ADMIN",
+    }
     DEFAULT_SAMPLE_ACCOUNTS = {"SCOTT", "HR", "SH", "OE", "PM", "BI", "IX"}
     
     def __init__(self, llm=None, rag=None):
@@ -70,24 +81,29 @@ class SecurityAuditor:
         }
         
         # 1. Audit des utilisateurs
-        logger.info("\n📊 1/3 - Audit des comptes utilisateurs...")
+        logger.info("\n📊 1/4 - Audit des comptes utilisateurs...")
         users_result = self._audit_users(data_dir)
         results['audits']['users'] = users_result
         
         # 2. Audit des privilèges
-        logger.info("\n📊 2/3 - Audit des privilèges...")
+        logger.info("\n📊 2/4 - Audit des privilèges système...")
         privs_result = self._audit_privileges(data_dir)
         results['audits']['privileges'] = privs_result
         
-        # 3. Audit des profils (si disponible)
-        logger.info("\n📊 3/3 - Audit des profils de mot de passe...")
+        # 3. Audit des rôles accordés
+        logger.info("\n📊 3/4 - Audit des rôles accordés...")
+        roles_result = self._audit_roles(data_dir)
+        results['audits']['roles'] = roles_result
+
+        # 4. Audit des profils de mot de passe exportés
+        logger.info("\n📊 4/4 - Audit des profils de mot de passe...")
         profiles_result = self._audit_profiles(data_dir)
         results['audits']['profiles'] = profiles_result
         
         # Calcul du score global
         scores = [
             r.get('score_securite', 0) 
-            for r in [users_result, privs_result, profiles_result]
+            for r in [users_result, privs_result, roles_result, profiles_result]
             if r and 'score_securite' in r
         ]
         
@@ -195,6 +211,52 @@ class SecurityAuditor:
         self._apply_deterministic_risks(result, deterministic_risks)
         logger.success(f"   ✅ {len(privs_summary)} privilèges audités")
         logger.info(f"   ⚠️  Risques détectés : {len(result['risques'])}")
+        return result
+
+    def _audit_roles(self, data_dir: str) -> Dict:
+        """Audit des rôles accordés aux utilisateurs."""
+        roles_file = os.path.join(data_dir, "user_roles.csv")
+        if not os.path.exists(roles_file):
+            logger.warning(f"⚠️  Fichier {roles_file} non trouvé")
+            return {"error": "Fichier user_roles non trouvé"}
+
+        roles_df = pd.read_csv(roles_file)
+        required_columns = {
+            "GRANTEE",
+            "GRANTED_ROLE",
+            "ADMIN_OPTION",
+            "DEFAULT_ROLE",
+        }
+        missing_columns = required_columns - set(roles_df.columns)
+        if missing_columns:
+            raise ValueError(
+                "Export des rôles incomplet : colonnes absentes "
+                + ", ".join(sorted(missing_columns))
+            )
+
+        roles = [
+            {
+                column: None if pd.isna(value) else str(value)
+                for column, value in row.items()
+            }
+            for row in roles_df.to_dict("records")
+        ]
+        context_docs = self.rag.retrieve_context(
+            "rôles Oracle DBA RESOURCE ADMIN_OPTION moindres privilèges",
+            top_k=3,
+        )
+        context = "\n\n".join(doc["document"] for doc in context_docs)
+        result = self._audit_in_batches(
+            "roles",
+            roles,
+            self.ROLE_BATCH_SIZE,
+            context,
+        )
+        self._apply_deterministic_risks(
+            result,
+            self._role_security_rules(roles),
+        )
+        logger.success(f"   ✅ {len(roles)} attributions de rôles auditées")
         return result
 
     def _audit_in_batches(
@@ -351,45 +413,88 @@ class SecurityAuditor:
         result["niveau_risque"] = self._get_risk_level(result["score_securite"])
     
     def _audit_profiles(self, data_dir: str) -> Dict:
-        """Audit des profils de mot de passe"""
-        # Pour la version simulée, créer un profil par défaut
-        mock_profile = {
-            'PROFILE': 'DEFAULT',
-            'RESOURCE_NAME': [
-                'PASSWORD_LIFE_TIME',
-                'FAILED_LOGIN_ATTEMPTS',
-                'PASSWORD_LOCK_TIME',
-                'PASSWORD_REUSE_TIME'
-            ],
-            'LIMIT': ['UNLIMITED', 'UNLIMITED', 'UNLIMITED', 'UNLIMITED']
-        }
-        
-        logger.info(f"   📁 Audit du profil DEFAULT")
-        
-        # Context RAG
+        """Audit les limites de mot de passe exportées depuis DBA_PROFILES."""
+        profiles_file = os.path.join(data_dir, "security_config_profiles.csv")
+        if not os.path.exists(profiles_file):
+            logger.warning(f"⚠️  Fichier {profiles_file} non trouvé")
+            return {"error": "Fichier security_config_profiles non trouvé"}
+
+        profiles_df = pd.read_csv(profiles_file)
+        required_columns = {"PROFILE", "RESOURCE_NAME", "LIMIT"}
+        missing_columns = required_columns - set(profiles_df.columns)
+        if missing_columns:
+            raise ValueError(
+                "Export des profils incomplet : colonnes absentes "
+                + ", ".join(sorted(missing_columns))
+            )
+        profile_records = [
+            {
+                column: None if pd.isna(value) else str(value)
+                for column, value in row.items()
+            }
+            for row in profiles_df.to_dict("records")
+        ]
+        if not profile_records:
+            return {"error": "Aucune limite de mot de passe exportée"}
+
         context_docs = self.rag.retrieve_context(
-            "profil mot de passe Oracle PASSWORD_LIFE_TIME FAILED_LOGIN_ATTEMPTS sécurité",
-            top_k=2
+            "profils de mot de passe Oracle PASSWORD_LIFE_TIME "
+            "FAILED_LOGIN_ATTEMPTS PASSWORD_VERIFY_FUNCTION",
+            top_k=2,
         )
         context = "\n\n".join([doc['document'] for doc in context_docs])
-        
-        # Formatter pour le LLM
-        profile_str = "Profil : DEFAULT\n"
-        for resource, limit in zip(mock_profile['RESOURCE_NAME'], mock_profile['LIMIT']):
-            profile_str += f"  {resource} : {limit}\n"
-        
-        # Analyse IA
-        logger.info("   🤖 Analyse IA en cours...")
+        profile_data = json.dumps(profile_records, ensure_ascii=False, indent=2)
         result = self.llm.assess_security(
-            profile_str,
-            'profiles',
-            context=context
+            profile_data,
+            "profiles",
+            context=context,
         )
-        
-        if 'error' not in result:
-            logger.success(f"   ✅ Score : {result.get('score_securite', 'N/A')}/100")
-        
+        result["nombre_enregistrements_audites"] = len(profile_records)
+        if "error" not in result:
+            logger.success(
+                f"   ✅ {len(profile_records)} limites auditées; "
+                f"score : {result.get('score_securite', 'N/A')}/100"
+            )
         return result
+
+    @staticmethod
+    def _role_security_rules(roles: List[Dict]) -> List[Dict]:
+        findings = []
+        for role_row in roles:
+            grantee = str(role_row.get("GRANTEE") or "").strip().upper()
+            role = str(role_row.get("GRANTED_ROLE") or "").strip().upper()
+            admin_option = str(role_row.get("ADMIN_OPTION") or "").strip().upper()
+            if role not in SecurityAuditor.DANGEROUS_ROLES and admin_option not in {
+                "YES",
+                "TRUE",
+                "1",
+            }:
+                continue
+            critical = role == "DBA"
+            findings.append({
+                "titre": f"Rôle Oracle sensible accordé : {role or 'inconnu'}",
+                "severite": "critique" if critical else "haute",
+                "description": (
+                    f"{grantee or 'Grantee inconnu'} dispose du rôle "
+                    f"{role or 'inconnu'}"
+                    + (
+                        " avec ADMIN_OPTION."
+                        if admin_option in {"YES", "TRUE", "1"}
+                        else "."
+                    )
+                ),
+                "impact": (
+                    "Ce rôle ou son ADMIN_OPTION peut étendre les privilèges "
+                    "au-delà du besoin applicatif."
+                ),
+                "recommandation": (
+                    "Vérifier le besoin métier et retirer le rôle ou "
+                    "ADMIN_OPTION non indispensable."
+                ),
+                "cible": grantee,
+                "source_regle": "rôle Oracle sensible ou ADMIN_OPTION",
+            })
+        return findings
     
     def _get_risk_level(self, score: float) -> str:
         """Détermine le niveau de risque selon le score"""

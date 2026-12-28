@@ -15,14 +15,14 @@ from security_audit import SecurityAuditor
 components = initialize_page("Sécurité")
 st.title("Audit de sécurité Oracle")
 st.write(
-    "Analyse complète des comptes et privilèges, avec règles déterministes "
-    "et compléments du modèle."
+    "Analyse des comptes, privilèges système, rôles et profils de mot de passe, "
+    "avec règles déterministes et compléments du modèle."
 )
 
 actions = st.columns(2)
 if actions[0].button("Lancer un audit complet", type="primary"):
     try:
-        with st.spinner("Analyse des comptes et privilèges par lots..."):
+        with st.spinner("Analyse des comptes, privilèges, rôles et profils..."):
             auditor = SecurityAuditor(
                 llm=components["llm"],
                 rag=components["rag"],

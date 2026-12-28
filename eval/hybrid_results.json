@@ -1,0 +1,25 @@
+{
+  "model": "intfloat/multilingual-e5-small",
+  "question_count": 30,
+  "rrf_k": 60,
+  "tokenizer": "Unicode word tokens, NFKC-normalized and case-folded",
+  "selection_policy": "Retain hybrid only if none of Hit@3, Hit@5, or MRR regresses and at least one improves",
+  "hybrid_retained_in_product": false,
+  "metrics": {
+    "dense": {
+      "hit_at_3": 0.8,
+      "hit_at_5": 0.8,
+      "mrr": 0.7507816257816258
+    },
+    "bm25": {
+      "hit_at_3": 0.7,
+      "hit_at_5": 0.8333333333333334,
+      "mrr": 0.5904023427552839
+    },
+    "hybrid_rrf": {
+      "hit_at_3": 0.8,
+      "hit_at_5": 0.8333333333333334,
+      "mrr": 0.718046642899584
+    }
+  }
+}

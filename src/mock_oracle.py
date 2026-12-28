@@ -159,6 +159,39 @@ class MockOracle:
                 })
         
         return pd.DataFrame(privs)
+
+    def get_password_profiles(self):
+        """Génère des limites de profils simulées pour les tests hors ligne."""
+        return pd.DataFrame(
+            [
+                {
+                    "PROFILE": profile,
+                    "RESOURCE_NAME": resource,
+                    "LIMIT": limit,
+                }
+                for profile, limits in {
+                    "DEFAULT": {
+                        "FAILED_LOGIN_ATTEMPTS": "10",
+                        "PASSWORD_LIFE_TIME": "UNLIMITED",
+                        "PASSWORD_LOCK_TIME": "1",
+                        "PASSWORD_REUSE_TIME": "UNLIMITED",
+                    },
+                    "APP_PROFILE": {
+                        "FAILED_LOGIN_ATTEMPTS": "5",
+                        "PASSWORD_LIFE_TIME": "90",
+                        "PASSWORD_LOCK_TIME": "1",
+                        "PASSWORD_REUSE_TIME": "365",
+                    },
+                    "ADMIN_PROFILE": {
+                        "FAILED_LOGIN_ATTEMPTS": "3",
+                        "PASSWORD_LIFE_TIME": "60",
+                        "PASSWORD_LOCK_TIME": "1",
+                        "PASSWORD_REUSE_TIME": "365",
+                    },
+                }.items()
+                for resource, limit in limits.items()
+            ]
+        )
     
     def get_tablespace_usage(self):
         """Génère l'utilisation des tablespaces"""

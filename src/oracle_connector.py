@@ -231,6 +231,26 @@ class OracleConnector:
             'users': self.execute_query(users_query),
             'roles': self.execute_query(roles_query)
         }
+
+    def get_password_profiles(self) -> pd.DataFrame:
+        """Récupère les limites de mot de passe des profils réellement utilisés."""
+        query = """
+        SELECT
+            PROFILE,
+            RESOURCE_NAME,
+            LIMIT
+        FROM DBA_PROFILES
+        WHERE RESOURCE_TYPE = 'PASSWORD'
+        AND PROFILE IN (
+            SELECT DISTINCT PROFILE
+            FROM DBA_USERS
+            WHERE ORACLE_MAINTAINED = 'N'
+        )
+        ORDER BY PROFILE, RESOURCE_NAME
+        """
+
+        logger.info("📥 Récupération des limites de profils de mot de passe...")
+        return self.execute_query(query)
     
     def get_system_privileges(self) -> pd.DataFrame:
         """Récupère les privilèges système"""

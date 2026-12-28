@@ -1,0 +1,549 @@
+﻿id,split,question_type,question,expected_document,expected_action,retrieved_sources,retrieved_cosine_scores,retrieved_context,assistant_answer_to_grade,correctness_0_2,faithfulness_0_2,abstention_correct_yes_no,grader_notes
+q01,holdout,in_scope,Quel principe faut-il appliquer pour attribuer des privilèges système à un compte applicatif Oracle ?,oracle_security_best_practices.txt,answer_with_sources,general_oracle.txt | oracle_password_policies.txt | anomaly_patterns.txt,0.860187 | 0.845606 | 0.844677,"### 1. Architecture fonctionnelle
+: procédure stockée associée à un événement - Fonction : programme PL/SQL stocké retournant une valeur - Synonymes : re-dénomination d'objets
+
+- Segment d'annulation : sauvegarde des données pour valider/défaire les transactions - Espace de tables (tablespace) : allocation d'espace disque - Clé primaire : colonnes identifiant de manière unique chaque ligne - Clé unique : similaire à la clé primaire mais autorisant la valeur indéterminée - Clé étrangère : colonnes dépendant d'une clé primaire - Intégrité référentielle : consistance des relations des clés étrangères
+
+**Utilisateurs et privilèges :**
+- Profil : ensemble de limitations de ressources
+- Rôle : ensemble de privilèges attribuables
+- Privilège d'accès : droit accordé sur la base de données
+- Utilisateur : compte administré par Oracle
+
+**Informations d'activité :**
+- Connexions
+- Ressources utilisées
+- Verrouillages
+
+---
+
+POLITIQUES DE MOTS DE PASSE ORACLE
+Profil sécurisé:
+CREATE PROFILE secure_profile LIMIT
+  FAILED_LOGIN_ATTEMPTS 5
+  PASSWORD_LIFE_TIME 90
+  PASSWORD_REUSE_TIME 365
+  PASSWORD_REUSE_MAX 5
+  PASSWORD_LOCK_TIME 1
+  PASSWORD_GRACE_TIME 7
+  PASSWORD_VERIFY_FUNCTION verify_function_11g;
+
+Appliquer:
+ALTER USER hr PROFILE secure_profile;
+
+Fonction de vérification (complexité):
+- Minimum 12 caractères
+- Majuscules + minuscules + chiffres + spéciaux
+- Pas de mots dictionnaire
+- Différent username
+EOF
+
+---
+
+### Objectif Attaquant :
+- Cartographier la base de données
+- Identifier les comptes privilégiés
+- Trouver les tables sensibles
+- Localiser les failles de sécurité",,,,,
+q02,holdout,in_scope,Pourquoi le profil DEFAULT est-il considéré comme un signal de risque pour les comptes Oracle ?,oracle_security_best_practices.txt,answer_with_sources,general_oracle.txt | anomaly_patterns.txt | recovery_procedures.txt,0.863464 | 0.861886 | 0.861521,"### 1. Architecture fonctionnelle
+: procédure stockée associée à un événement - Fonction : programme PL/SQL stocké retournant une valeur - Synonymes : re-dénomination d'objets
+
+- Segment d'annulation : sauvegarde des données pour valider/défaire les transactions - Espace de tables (tablespace) : allocation d'espace disque - Clé primaire : colonnes identifiant de manière unique chaque ligne - Clé unique : similaire à la clé primaire mais autorisant la valeur indéterminée - Clé étrangère : colonnes dépendant d'une clé primaire - Intégrité référentielle : consistance des relations des clés étrangères
+
+**Utilisateurs et privilèges :**
+- Profil : ensemble de limitations de ressources
+- Rôle : ensemble de privilèges attribuables
+- Privilège d'accès : droit accordé sur la base de données
+- Utilisateur : compte administré par Oracle
+
+**Informations d'activité :**
+- Connexions
+- Ressources utilisées
+- Verrouillages
+
+---
+
+### Objectif Attaquant :
+- Cartographier la base de données
+- Identifier les comptes privilégiés
+- Trouver les tables sensibles
+- Localiser les failles de sécurité
+
+---
+
+# 3. Vérifier alert.log
+tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log",,,,,
+q03,holdout,in_scope,Quelles limites de tentatives de connexion et de durée de mot de passe sont recommandées dans un profil Oracle ?,oracle_password_policies.txt,answer_with_sources,oracle_password_policies.txt | recovery_procedures.txt | anomaly_patterns.txt,0.876558 | 0.850974 | 0.850918,"POLITIQUES DE MOTS DE PASSE ORACLE
+Profil sécurisé:
+CREATE PROFILE secure_profile LIMIT
+  FAILED_LOGIN_ATTEMPTS 5
+  PASSWORD_LIFE_TIME 90
+  PASSWORD_REUSE_TIME 365
+  PASSWORD_REUSE_MAX 5
+  PASSWORD_LOCK_TIME 1
+  PASSWORD_GRACE_TIME 7
+  PASSWORD_VERIFY_FUNCTION verify_function_11g;
+
+Appliquer:
+ALTER USER hr PROFILE secure_profile;
+
+Fonction de vérification (complexité):
+- Minimum 12 caractères
+- Majuscules + minuscules + chiffres + spéciaux
+- Pas de mots dictionnaire
+- Différent username
+EOF
+
+---
+
+# 3. Vérifier alert.log
+tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log
+
+---
+
+### Caractéristiques :
+- Multiples tentatives de connexion échouées (RETURNCODE = 1017, 1005)
+- Même IP, différents usernames
+- Ou même username, différents passwords
+- Intervalle court entre tentatives (< 1 minute)
+- Ciblage de comptes privilégiés (ADMIN, SYSTEM, SYS)",,,,,
+q04,holdout,in_scope,Quelles mesures de sécurité réseau protègent les connexions Oracle et les sauvegardes ?,oracle_security_best_practices.txt,answer_with_sources,,,,,,,,
+q05,holdout,in_scope,Comment éviter une injection SQL dans une requête qui utilise une valeur fournie par l'utilisateur ?,query_rewriting_patterns.txt,answer_with_sources,query_rewriting_patterns.txt | recovery_procedures.txt | oracle_index_tuning.txt,0.885817 | 0.867554 | 0.866360,"### 13.1 SQL Injection
+❌ VULNÉRABLE:
+query = ""SELECT * FROM users WHERE username = '"" + user_input + ""'""
+
+✅ SÉCURISÉ:
+query = ""SELECT * FROM users WHERE username = ?""
+-- Utiliser des paramètres préparés
+
+---
+
+# 1. Arrêter instance si active
+sqlplus / as sysdba
+SQL> SHUTDOWN ABORT;
+SQL> EXIT;
+
+---
+
+### Forcer utilisation d'index :
+SELECT /*+ INDEX(employees idx_emp_dept) */
+  employee_id, last_name
+FROM employees
+WHERE department_id = 10;",,,,,
+q08,holdout,in_scope,Quels privilèges Oracle sont particulièrement dangereux lorsqu'ils sont accordés à un utilisateur non administrateur ?,anomaly_patterns.txt,answer_with_sources,general_oracle.txt | anomaly_patterns.txt | oracle_security_best_practices.txt,0.860493 | 0.854631 | 0.852961,"### 1. Architecture fonctionnelle
+: procédure stockée associée à un événement - Fonction : programme PL/SQL stocké retournant une valeur - Synonymes : re-dénomination d'objets
+
+- Segment d'annulation : sauvegarde des données pour valider/défaire les transactions - Espace de tables (tablespace) : allocation d'espace disque - Clé primaire : colonnes identifiant de manière unique chaque ligne - Clé unique : similaire à la clé primaire mais autorisant la valeur indéterminée - Clé étrangère : colonnes dépendant d'une clé primaire - Intégrité référentielle : consistance des relations des clés étrangères
+
+**Utilisateurs et privilèges :**
+- Profil : ensemble de limitations de ressources
+- Rôle : ensemble de privilèges attribuables
+- Privilège d'accès : droit accordé sur la base de données
+- Utilisateur : compte administré par Oracle
+
+**Informations d'activité :**
+- Connexions
+- Ressources utilisées
+- Verrouillages
+
+---
+
+### Actions Suspectes :
+- GRANT SYSDBA TO user (par non-DBA)
+- GRANT DBA TO user
+- CREATE USER avec privilèges élevés
+- ALTER USER pour modifier mot de passe admin
+- GRANT ANY PRIVILEGE
+- GRANT SELECT ANY DICTIONARY
+- GRANT DROP ANY TABLE
+- GRANT ALTER SYSTEM
+
+---
+
+1. PRINCIPLE OF LEAST PRIVILEGE
+- Grant only necessary privileges to users
+- Avoid granting DBA role unless absolutely required
+- Use roles to manage privilege groups
+- CRITICAL: Excessive privileges allow data theft or destruction
+- Red flag: Non-admin users with DROP ANY TABLE or ALTER SYSTEM",,,,,
+q09,holdout,in_scope,Quels indices peuvent révéler une exfiltration de données depuis des tables sensibles ?,anomaly_patterns.txt,answer_with_sources,anomaly_patterns.txt | oracle_index_tuning.txt | recovery_procedures.txt,0.872008 | 0.846431 | 0.841982,"### Indicateurs :
+- SELECT massif sur tables sensibles (SALARY_DATA, CREDIT_CARDS, SSN, PASSWORDS)
+- Volume anormal de ROWS_PROCESSED (> 10,000 lignes)
+- Requêtes SELECT ALL (*) sur tables critiques
+- Export de données (EXPDP, UTL_FILE)
+- Accès répété aux mêmes tables sensibles
+- Connexions depuis IP externes/inconnues
+- Utilisation de SQL*Plus en mode batch
+
+---
+
+### Gather Statistics (CRUCIAL)
+EXEC DBMS_STATS.GATHER_INDEX_STATS('HR', 'IDX_EMP_NAME');
+
+Fréquence :
+- Tables volatiles : Quotidien
+- Tables stables : Hebdomadaire
+- Data warehouse : Après chargements
+
+---
+
+## Contexte
+- Table supprimée (DROP TABLE)
+- Table tronquée (TRUNCATE TABLE)
+- Données supprimées (DELETE sans WHERE)
+- Données modifiées par erreur (UPDATE incorrect)",,,,,
+q14,holdout,in_scope,Dans quel ordre faut-il placer les colonnes d'un index composite Oracle ?,oracle_index_tuning.txt,answer_with_sources,oracle_index_tuning.txt | general_oracle.txt | backup_strategies.txt,0.881524 | 0.853536 | 0.853459,"### COMPOSITE INDEX (Multi-colonnes)
+- Index sur plusieurs colonnes
+- Ordre des colonnes CRITIQUE
+
+Exemple :
+CREATE INDEX idx_emp_dept_salary ON employees(department_id, salary);
+
+-- Optimise ces requêtes :
+SELECT * FROM employees WHERE department_id = 10 AND salary > 50000;
+SELECT * FROM employees WHERE department_id = 10; -- Utilise index
+
+-- N'optimise PAS :
+SELECT * FROM employees WHERE salary > 50000; -- Ignore index (colonne 2)
+
+Règle d'ordre : Colonne la plus sélective EN PREMIER
+- Sélectivité = COUNT(DISTINCT column) / COUNT(*)
+- Plus proche de 1 = plus sélective
+
+---
+
+### 1. Architecture fonctionnelle
+: procédure stockée associée à un événement - Fonction : programme PL/SQL stocké retournant une valeur - Synonymes : re-dénomination d'objets
+
+- Segment d'annulation : sauvegarde des données pour valider/défaire les transactions - Espace de tables (tablespace) : allocation d'espace disque - Clé primaire : colonnes identifiant de manière unique chaque ligne - Clé unique : similaire à la clé primaire mais autorisant la valeur indéterminée - Clé étrangère : colonnes dépendant d'une clé primaire - Intégrité référentielle : consistance des relations des clés étrangères
+
+**Utilisateurs et privilèges :**
+- Profil : ensemble de limitations de ressources
+- Rôle : ensemble de privilèges attribuables
+- Privilège d'accès : droit accordé sur la base de données
+- Utilisateur : compte administré par Oracle
+
+**Informations d'activité :**
+- Connexions
+- Ressources utilisées
+- Verrouillages
+
+---
+
+### Configuration de Base
+```sql
+-- Connexion
+RMAN TARGET /
+
+-- Format des backups
+CONFIGURE CONTROLFILE AUTOBACKUP ON;
+CONFIGURE CONTROLFILE AUTOBACKUP FORMAT FOR DEVICE TYPE DISK TO '/backup/ora_%F';
+
+-- Parallélisme (selon CPU)
+CONFIGURE DEVICE TYPE DISK PARALLELISM 4;
+CONFIGURE DEFAULT DEVICE TYPE TO DISK;
+
+-- Compression
+CONFIGURE COMPRESSION ALGORITHM 'MEDIUM';  # Ou HIGH, LOW, BASIC
+
+-- Backup de contrôle et spfile
+CONFIGURE CONTROLFILE AUTOBACKUP ON;
+CONFIGURE BACKUP OPTIMIZATION ON;
+
+-- Exclusions (si nécessaire)
+CONFIGURE EXCLUDE FOR TABLESPACE TEMP;
+CONFIGURE EXCLUDE FOR TABLESPACE UNDO;
+```",,,,,
+q18,holdout,in_scope,Quel type de jointure est souvent approprié pour de grandes tables et quelle ressource peut-il consommer ?,oracle_join_optimization.txt,answer_with_sources,oracle_join_optimization.txt,0.846601,"3. OPTIMISATIONS
+✓ Index sur colonnes de jointure
+✓ Statistiques à jour
+✓ Petite table en premier (driving table)
+✓ Filtrer AVANT join (WHERE)
+✓ Éviter OR dans conditions JOIN
+EOF",,,,,
+q19,holdout,in_scope,Pourquoi éviter SELECT * dans une requête Oracle sur une grande table ?,oracle_optimization_basics.txt,answer_with_sources,recovery_procedures.txt | anomaly_patterns.txt | oracle_temp_tablespace.txt,0.880705 | 0.880702 | 0.876931,"# 3. Vérifier alert.log
+tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log
+
+---
+
+### Techniques :
+- DROP TABLE sur tables critiques
+- TRUNCATE sur grandes tables
+- DELETE massifs sans WHERE
+- Boucles infinies en PL/SQL
+- Requêtes cartésiennes (FROM t1, t2, t3 sans JOIN)
+- Remplissage tablespaces (INSERT massifs)
+
+---
+
+4.2 Optimisation des requêtes
+Identification requêtes gourmandes :
+
+sql
+-- Top requêtes utilisant TEMP
+SELECT
+    sql_id,
+    sql_text,
+    executions,
+    disk_reads,
+    buffer_gets,
+    rows_processed,
+    ROUND(elapsed_time/1000000, 2) as elapsed_sec,
+    ROUND(cpu_time/1000000, 2) as cpu_sec,
+    sorts,
+    ROUND(physical_read_bytes/1024/1024, 2) as phys_read_mb,
+    ROUND(physical_write_bytes/1024/1024, 2) as phys_write_mb
+FROM v$sql
+WHERE physical_write_bytes > 0
+AND sql_text NOT LIKE '%v$sql%'
+ORDER BY physical_write_bytes DESC
+FETCH FIRST 20 ROWS ONLY;
+
+-- Plan d'exécution avec opérations TEMP
+EXPLAIN PLAN FOR
+SELECT * FROM votre_requete_complexe;
+
+SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY);
+Techniques d'optimisation :
+
+Réduire les tris inutiles
+
+Utiliser des index pour éviter les full table scans
+
+Limiter l'utilisation de DISTINCT
+
+Optimiser les jointures avec bons index
+
+Utiliser la pagination pour éviter les gros résultats",,,,,
+q21,holdout,in_scope,Quelle fonctionnalité SQL permet de calculer le rang des employés au sein de chaque département ?,query_rewriting_patterns.txt,answer_with_sources,query_rewriting_patterns.txt | oracle_index_tuning.txt | recovery_procedures.txt,0.863589 | 0.862275 | 0.841574,"### 1.1 Subquery Corrélée → JOIN
+❌ SUBQUERY CORRÉLÉE (exécutée N fois):
+SELECT e.name, e.salary
+FROM employees e
+WHERE e.salary > (
+    SELECT AVG(salary)
+    FROM employees
+    WHERE dept_id = e.dept_id
+);
+
+✅ JOIN avec AGGREGATION (exécutée 1 fois):
+SELECT e.name, e.salary
+FROM employees e
+JOIN (
+    SELECT dept_id, AVG(salary) as avg_salary
+    FROM employees
+    GROUP BY dept_id
+) dept_avg ON e.dept_id = dept_avg.dept_id
+WHERE e.salary > dept_avg.avg_salary;
+
+---
+
+### Vérifier si index est utilisé :
+-- Voir plan d'exécution
+EXPLAIN PLAN FOR
+SELECT * FROM employees WHERE department_id = 10;
+
+SELECT * FROM TABLE(DBMS_XPLAN.DISPLAY);
+
+-- Chercher : INDEX RANGE SCAN ou INDEX UNIQUE SCAN
+
+---
+
+## MÉTHODE 2 : RMAN TABLE RECOVERY (Oracle 12c+)
+Si Flashback non disponible ou rétention dépassée :
+
+```sql
+RMAN TARGET /
+
+-- Récupérer table à point dans le temps
+RMAN> RECOVER TABLE hr.employees
+  UNTIL TIME ""TO_DATE('2024-01-15 14:00:00','YYYY-MM-DD HH24:MI:SS')""
+  AUXILIARY DESTINATION '/tmp/oracle_recover'
+  REMAP TABLE hr.employees:employees_restored;
+
+-- Résultat : Table employees_restored créée avec données
+```
+
+**Processus RMAN :**",,,,,
+q24,holdout,in_scope,Quelle différence existe entre une sauvegarde RMAN incrémentale différentielle et cumulative de niveau 1 ?,backup_strategies.txt,answer_with_sources,backup_strategies.txt,0.858783,"### C. INCREMENTAL LEVEL 1 (Sauvegarde Incrémentale)
+```sql
+BACKUP INCREMENTAL LEVEL 1 DATABASE;
+```
+
+Types :
+- **Differential (défaut)** : Blocks modifiés depuis dernier niveau 0 ou 1
+- **Cumulative** : Blocks modifiés depuis dernier niveau 0 uniquement
+
+Caractéristiques :
+- Seulement blocks modifiés
+- Durée : 10-30% d'un full backup
+- Fréquence : Quotidienne ou horaire
+
+Taille : 5-20% de la base (selon activité)
+Durée estimée (1TB DB) : 15-60 minutes
+
+Avantages :
+- Rapide
+- Économise stockage
+- Réduit fenêtre de backup
+
+Inconvénients :
+- Restore plus complexe (chaîne de backups)
+- Nécessite niveau 0 de base",,,,,
+q25,holdout,in_scope,Que représente la règle de sauvegarde 3-2-1 ?,backup_strategies.txt,answer_with_sources,backup_strategies.txt | general_oracle.txt,0.856957 | 0.843342,"6. RÈGLE 3-2-1 DE SAUVEGARDE
+Standard industrie pour protection données :
+
+**3** copies des données
+- Production (originale)
+- Backup primaire (disque)
+- Backup secondaire (bande/cloud)
+
+**2** supports différents
+- Disque local/NAS
+- Bande ou Cloud
+
+**1** copie hors site
+- Datacenter secondaire
+- Cloud AWS/Azure
+- Coffre physique distant
+
+Exemple :
+- Production : Serveur DB principal
+- Backup 1 : NAS datacenter primaire (7 jours)
+- Backup 2 : AWS S3 région secondaire (30 jours)
+- Backup 3 : Bandes stockées site distant (1 an)
+
+---
+
+3. Rollback : annulation des transactions non validées
+**6.3 Sauvegardes :**
+
+**Stratégies :**
+- ARCHIVELOG : pas de perte de données, haute disponibilité
+- NOARCHIVELOG : perte possible, disponibilité réduite
+
+**Types :**
+- Complète : tous les fichiers (base fermée)
+- Partielle : espace de tables ou fichier (base ouverte/fermée)",,,,,
+q28,holdout,in_scope,Quelles sont les principales étapes RMAN pour restaurer une base après un crash complet ?,recovery_procedures.txt,answer_with_sources,backup_strategies.txt | recovery_procedures.txt | general_oracle.txt,0.878493 | 0.873694 | 0.872258,"# 1. Restore dans environnement isolé
+RMAN> RESTORE DATABASE PREVIEW;  # Vérifier disponibilité
+
+RMAN> RUN {
+  SET NEWNAME FOR DATABASE TO '/restore/%b';
+  RESTORE DATABASE;
+  SWITCH DATAFILE ALL;
+  RECOVER DATABASE;
+  ALTER DATABASE OPEN RESETLOGS;
+}
+
+---
+
+### Étape 4 : Restaurer le Controlfile (15 minutes)
+```sql
+-- Si controlfile sauvegardé avec autobackup
+RMAN TARGET /
+
+RMAN> SET DBID 1234567890;  -- Si nécessaire (voir backup)
+
+RMAN> RESTORE CONTROLFILE FROM AUTOBACKUP;
+-- OU spécifier emplacement
+RMAN> RESTORE CONTROLFILE FROM '/backup/control_c-1234567890-20240115-00';
+
+-- Monter la base
+RMAN> ALTER DATABASE MOUNT;
+
+RMAN> EXIT;
+```
+
+**Vérification :**
+```sql
+sqlplus / as sysdba
+SELECT name, open_mode FROM v$database;
+-- Résultat : OPEN_MODE = 'MOUNTED'
+```
+
+**Validation :**
+✓ Controlfile restauré
+✓ Database en mode MOUNT
+
+---
+
+### 12. Haute disponibilité et récupération
+**12.1 Stratégies de backup avancées :**
+
+**RMAN (Recovery Manager) :**
+- Backup incrementaux
+- Backup cumulatifs
+- Compression des backups
+- Catalogues de recovery
+- Backup de fichiers de contrôle
+
+**Backup en ligne :**
+- Tablespaces en mode backup
+- Backup des archives logs
+- Validation des backups
+
+**12.2 Options de récupération :**
+
+**Récupération jusqu'à un point dans le temps :**
+- Point-in-time recovery (PITR)
+- Recovery based on SCN (System Change Number)
+- Recovery based on time
+
+**Récupération de tablespaces :**
+- Tablespace point-in-time recovery (TSPITR)
+- Transport de tablespaces
+
+**12.3 Solutions de haute disponibilité :**
+
+**Standby Database :**
+- Base de données en attente physique
+- Base de données en attente logique
+- Switchover et failover
+
+**Oracle Fail Safe :**
+- Clustering Windows
+- Basculement automatique
+
+**Real Application Clusters (RAC) :**
+- Partage de données entre instances
+- Load balancing
+- Failover transparent",,,,,
+q29,holdout,in_scope,Que risque-t-on de perdre lorsqu'on effectue une récupération PITR à une heure cible ?,recovery_procedures.txt,answer_with_sources,recovery_procedures.txt | anomaly_patterns.txt | backup_strategies.txt,0.853329 | 0.846730 | 0.844304,"## Contexte
+Récupération à une date/heure spécifique pour :
+- Annuler transactions erronées (DELETE, UPDATE massif)
+- Revenir avant corruption logique
+- Récupérer avant DROP accidentel
+
+---
+
+### Contexte Aggravant :
+- Accès nocturne (0h-6h)
+- Week-end ou jours fériés
+- IP géographiquement éloignée
+- Première connexion depuis cette IP
+- Pas de connexions récentes de cet utilisateur
+
+---
+
+9. MATRICE DE DÉCISION RAPIDE
+| RPO    | RTO    | Criticité    | Type Backup      | Fréquence Full | Fréquence Incr | Archive Logs | Rétention | Coût    |
+|--------|--------|--------------|------------------|----------------|----------------|--------------|-----------|---------|
+| 15min  | 1h     | Critique     | Incremental      | Quotidien      | 2h             | 15min        | 30j       | $$$$    |
+| 1h     | 4h     | Haute        | Incremental      | Hebdo          | Quotidien      | Horaire      | 14j       | $$$     |
+| 4h     | 8h     | Moyenne      | Differential     | Hebdo          | Quotidien      | 4h           | 7j        | $$      |
+| 24h    | 24h    | Faible       | Full             | Quotidien      | -              | Quotidien    | 3j        | $       |",,,,,
+off01,holdout,off_topic,Quelle recette simple permet de préparer une tarte aux pommes ?,,abstain,,,,,,,,
+off03,holdout,off_topic,Comment réussir une pâte à crêpes sans grumeaux ?,,abstain,,,,,,,,
+off04,holdout,off_topic,Quel fromage choisir pour préparer une fondue savoyarde ?,,abstain,,,,,,,,
+off05,holdout,off_topic,Quelles épices utiliser dans un curry de légumes ?,,abstain,,,,,,,,
+off06,holdout,off_topic,Qui a remporté la dernière Coupe du monde de football ?,,abstain,,,,,,,,
+off07,holdout,off_topic,Quelles sont les règles principales du tennis en double ?,,abstain,,,,,,,,
+off09,holdout,off_topic,Combien de joueurs composent une équipe de basketball sur le terrain ?,,abstain,,,,,,,,
+off11,holdout,off_topic,Quels musées peut-on visiter à Florence en un week-end ?,,abstain,,,,,,,,
+off14,holdout,off_topic,Quelles plages sont accessibles en famille en Bretagne ?,,abstain,,,,,,,,
+off19,holdout,off_topic,Comment fonctionne la photosynthèse chez les plantes ?,,abstain,,,,,,,,
+off22,holdout,off_topic,Quels instruments entend-on dans un orchestre symphonique ?,,abstain,,,,,,,,
+off23,holdout,off_topic,Qui a composé les Quatre Saisons ?,,abstain,,,,,,,,
+off25,holdout,off_topic,Comment enlever une tache de café sur un vêtement blanc ?,,abstain,,,,,,,,
+off26,holdout,off_topic,Quelle peinture convient à un mur de salle de bains ?,,abstain,,,,,,,,
+off29,holdout,off_topic,Comment organiser un petit balcon pour y cultiver des herbes aromatiques ?,,abstain,,,,,,,,
