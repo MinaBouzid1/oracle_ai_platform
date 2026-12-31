@@ -10,7 +10,10 @@ from dashboard_common import initialize_page
 
 components = initialize_page("Assistant IA")
 st.title("Assistant Oracle")
-st.write("Posez une question sur les documents de la base de connaissances.")
+st.caption(
+    "Interrogez la documentation Oracle et consultez les sources associées "
+    "à chaque réponse."
+)
 
 suggestions = [
     "Comment optimiser une requête lente avec des index ?",
@@ -41,26 +44,23 @@ def answer_question(question):
     )
 
 
-suggestion_columns = st.columns(len(suggestions))
-for index, (column, suggestion) in enumerate(zip(suggestion_columns, suggestions)):
-    if column.button(
-        f"Question {index + 1}",
-        help=suggestion,
-        use_container_width=True,
+for row_start in range(0, len(suggestions), 2):
+    suggestion_columns = st.columns(2)
+    for column, index in zip(
+        suggestion_columns,
+        range(row_start, min(row_start + 2, len(suggestions))),
     ):
-        try:
-            with st.spinner("Recherche dans les documents..."):
-                answer_question(suggestion)
-        except (ValueError, RuntimeError, ConnectionError, OSError) as error:
-            st.error(f"Impossible de répondre : {error}")
-
-question = st.chat_input("Votre question")
-if question:
-    try:
-        with st.spinner("Recherche dans les documents..."):
-            answer_question(question)
-    except (ValueError, RuntimeError, ConnectionError, OSError) as error:
-        st.error(f"Impossible de répondre : {error}")
+        suggestion = suggestions[index]
+        if column.button(
+            suggestion,
+            key=f"suggestion_{index}",
+            width="stretch",
+        ):
+            try:
+                with st.spinner("Recherche dans les documents..."):
+                    answer_question(suggestion)
+            except (ValueError, RuntimeError, ConnectionError, OSError) as error:
+                st.error(f"Impossible de répondre : {error}")
 
 if st.session_state.chat_history:
     st.subheader("Conversation")
@@ -77,4 +77,21 @@ if st.session_state.chat_history:
         st.session_state.chat_history = []
         st.rerun()
 else:
-    st.info("Aucune conversation pour le moment.")
+    st.info("Posez une question ou choisissez une suggestion pour commencer.")
+
+with st.form("assistant_chat_form", clear_on_submit=True):
+    question = st.text_input(
+        "Votre question",
+        placeholder="Saisissez une question sur Oracle",
+    )
+    submitted = st.form_submit_button("Envoyer", type="primary")
+
+if submitted:
+    if not question.strip():
+        st.warning("Saisissez une question avant de l’envoyer.")
+    else:
+        try:
+            with st.spinner("Recherche dans les documents..."):
+                answer_question(question.strip())
+        except (ValueError, RuntimeError, ConnectionError, OSError) as error:
+            st.error(f"Impossible de répondre : {error}")

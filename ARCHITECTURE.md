@@ -64,7 +64,7 @@ flowchart TD
 | Layer | Technology | Version | Purpose |
 |---|---|---:|---|
 | Runtime | Python | 3.10 in CI | Application and evaluation scripts |
-| UI | Streamlit | 1.31.0 pinned | Multipage dashboard |
+| UI | Streamlit | 1.65.0 pinned | Multipage dashboard |
 | Visualization | Plotly | 5.18.0 pinned | Performance and security views |
 | Data handling | pandas / NumPy | 2.2.0 / 1.26.4 pinned | CSV processing and embeddings |
 | Oracle access | `oracledb` | 2.0.0 pinned | Optional Oracle extraction and read queries |
@@ -141,9 +141,8 @@ flowchart LR
 
 | Component | Layer | Type | Responsibility |
 |---|---|---|---|
-| `src/dashboard.py` | Presentation | Streamlit entry point | Home page and multipage navigation |
-| `src/pages/1_Accueil.py` | Presentation | Streamlit page | Reads and displays available performance metrics |
-| `src/pages/2_Securite.py` | Presentation | Streamlit page | Starts or loads audits and displays findings |
+| `src/Accueil.py` | Presentation | Streamlit entry point | Home page and multipage navigation |
+| `src/pages/2_Sécurité.py` | Presentation | Streamlit page | Starts or loads audits and displays findings |
 | `src/pages/3_Performance.py` | Presentation | Streamlit page | Displays export metrics and SQL suggestions |
 | `src/pages/4_Sauvegardes.py` | Presentation | Streamlit page | Collects RPO/RTO and shows backup or recovery guidance |
 | `src/pages/5_Assistant_IA.py` | Presentation | Streamlit page | Collects questions, displays answers and citations |
@@ -182,7 +181,7 @@ The default model is `intfloat/multilingual-e5-small`. E5 inputs use the `passag
 
 ### LLM requests and SQL safety
 
-`LLMEngine` loads prompt templates from `data/prompts.yaml` and supports Ollama, Groq, OpenAI, and Anthropic. Structured responses must parse as JSON objects. Security, query-analysis, and anomaly responses receive shape and value validation; malformed responses raise clear errors rather than being partially reconstructed. Provider/API errors are not converted into successful-looking analyses.
+`LLMEngine` loads prompt templates from `data/prompts.yaml` and supports Ollama, Groq, OpenAI, and Anthropic. For structured requests it asks compatible providers for JSON output, while Anthropic receives an explicit JSON-only instruction. The parser accepts a valid JSON object surrounded by Markdown fences or explanatory text, then security, query-analysis, anomaly, and backup responses receive shape and value validation. If a security result omits the optional positive-findings list, it is normalized to an empty list; a response with missing required security fields gets one corrected generation request and then fails explicitly if still invalid. Provider errors report authentication, model, quota, service, network, or request failures without exposing API keys or audit content.
 
 Query optimization displays suggested SQL in the UI and writes analysis data to files. There is no execution path from an LLM recommendation to `OracleConnector.execute_query`. Backup examples and recovery guidance also require human review; the app does not run them.
 
@@ -199,7 +198,7 @@ Configuration is loaded from environment variables and `.env` via `python-dotenv
 | `RAG_EMBEDDING_MODEL` | Sentence Transformers model name |
 | `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER`, `ORACLE_PASSWORD` | Optional Oracle connection |
 
-Launch from the repository root with `streamlit run src/dashboard.py`. The dashboard uses Streamlit session state for chat and analysis results and Streamlit's resource cache for reusable LLM, RAG, and simulator instances across reruns. The offline pytest suite injects fake LLM/Oracle/RAG dependencies and uses temporary directories; CI runs it on pushes and pull requests with Python 3.10.
+Launch from the repository root with `streamlit run src/Accueil.py`. The dashboard uses Streamlit session state for chat and analysis results and Streamlit's resource cache for reusable LLM, RAG, and simulator instances across reruns. The offline pytest suite injects fake LLM/Oracle/RAG dependencies and uses temporary directories; CI runs it on pushes and pull requests with Python 3.10.
 
 ## Retrieval Evaluation
 

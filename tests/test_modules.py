@@ -1,8 +1,10 @@
 """Offline tests for the Oracle AI modules."""
 
 import json
+import io
 import socket
 import sys
+from contextlib import redirect_stdout
 from pathlib import Path
 
 import numpy as np
@@ -127,6 +129,19 @@ def test_mock_oracle_connection():
     assert oracle.connect() is True
     oracle.disconnect()
     assert oracle.connected is False
+
+
+def test_mock_oracle_output_supports_windows_cp1252():
+    from mock_oracle import MockOracle
+
+    buffer = io.BytesIO()
+    cp1252_stdout = io.TextIOWrapper(buffer, encoding="cp1252")
+    with redirect_stdout(cp1252_stdout):
+        oracle = MockOracle()
+        assert oracle.connect() is True
+        oracle.get_audit_logs(limit=1)
+        oracle.disconnect()
+    cp1252_stdout.flush()
 
 
 def test_oracle_connector_fetches_only_password_profile_limits(monkeypatch):
@@ -344,6 +359,24 @@ def test_llm_engine_initializes_real_clients_without_network(
     assert type(engine.client) is client_class
 
 
+def test_llm_authentication_error_is_safe(monkeypatch):
+    from llm_engine import LLMEngine
+
+    class AuthenticationError(Exception):
+        status_code = 401
+
+    engine = LLMEngine(client=object())
+    engine.max_retries = 1
+    monkeypatch.setattr(
+        engine,
+        "_call_llm",
+        lambda **_kwargs: (_ for _ in ()).throw(AuthenticationError("secret")),
+    )
+
+    with pytest.raises(RuntimeError, match="clé API configurée"):
+        engine.generate("chatbot.general", variables={}, context="Oracle")
+
+
 def test_ollama_configuration_does_not_require_running_server(monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "ollama")
     monkeypatch.setenv("OLLAMA_MODEL", "llama2")
@@ -421,17 +454,24 @@ def test_rag_reindex_is_idempotent_and_removes_stale_chunks(tmp_path):
     assert collection.count() == 0
 
 
-def test_llm_json_parser_accepts_fenced_json():
+@pytest.mark.parametrize(
+    "response",
+    [
+        '```json\n{"ok": true}\n```',
+        'Voici le résultat :\n{"ok": true}\nFin de l’analyse.',
+    ],
+)
+def test_llm_json_parser_accepts_fenced_or_surrounded_json(response):
     from llm_engine import LLMEngine
 
     engine = LLMEngine(client=object())
 
-    assert engine._parse_json_response('```json\n{"ok": true}\n```') == {"ok": True}
+    assert engine._parse_json_response(response) == {"ok": True}
 
 
 @pytest.mark.parametrize(
     "response",
-    ["not JSON", '{"score": 42,}', '["not", "an object"]', '{"ok": true} trailing'],
+    ["not JSON", '{"score": 42,}', '["not", "an object"]'],
 )
 def test_llm_json_parser_rejects_invalid_responses(response):
     from llm_engine import LLMEngine
@@ -442,8 +482,99 @@ def test_llm_json_parser_rejects_invalid_responses(response):
         engine._parse_json_response(response)
 
 
+def test_security_assessment_requests_json_mode_from_groq(monkeypatch):
+    from types import SimpleNamespace
+
+    from llm_engine import LLMEngine
+
+    response_json = json.dumps(
+        {
+            "score_securite": 80,
+            "niveau_risque": "faible",
+            "risques": [],
+        }
+    )
+    captured = {}
+
+    class FakeCompletions:
+        def create(self, **kwargs):
+            captured.update(kwargs)
+            return SimpleNamespace(
+                choices=[
+                    SimpleNamespace(
+                        message=SimpleNamespace(content=response_json)
+                    )
+                ]
+            )
+
+    fake_client = SimpleNamespace(
+        chat=SimpleNamespace(completions=FakeCompletions())
+    )
+    monkeypatch.setenv("LLM_PROVIDER", "groq")
+    engine = LLMEngine(client=fake_client)
+    engine.model = "openai/gpt-oss-20b"
+
+    result = engine.assess_security([{"USERNAME": "APP_USER"}], "users")
+
+    assert result["score_securite"] == 80
+    assert result["points_positifs"] == []
+    assert captured["response_format"] == {"type": "json_object"}
+    assert "Return exactly one valid JSON object" in captured["messages"][0]["content"]
+
+
+def test_llm_model_not_found_is_reported_without_retries(monkeypatch):
+    from llm_engine import LLMEngine
+
+    class ModelNotFound(Exception):
+        status_code = 404
+
+    engine = LLMEngine(client=object())
+    engine.model = "unknown/model"
+    monkeypatch.setattr(
+        engine,
+        "_call_llm",
+        lambda **_kwargs: (_ for _ in ()).throw(ModelNotFound()),
+    )
+    monkeypatch.setattr(
+        "llm_engine.time.sleep",
+        lambda *_args: pytest.fail("A permanent model error should not be retried"),
+    )
+
+    with pytest.raises(RuntimeError, match="unknown/model.*n'est pas disponible"):
+        engine.generate("llm.test")
+
+
+def test_llm_rate_limit_error_is_actionable(monkeypatch):
+    from llm_engine import LLMEngine
+
+    class RateLimitError(Exception):
+        status_code = 429
+        code = "rate_limit_exceeded"
+
+    engine = LLMEngine(client=object())
+    engine.max_retries = 1
+    monkeypatch.setattr(
+        engine,
+        "_call_llm",
+        lambda **_kwargs: (_ for _ in ()).throw(RateLimitError()),
+    )
+
+    with pytest.raises(RuntimeError, match="limité la requête.*quota"):
+        engine.generate("llm.test")
+
+
 def test_llm_security_response_validates_required_fields():
     from llm_engine import LLMEngine
+
+    result = LLMEngine._validate_security_response(
+        {
+            "score_securite": 80,
+            "niveau_risque": "faible",
+            "risques": [],
+        },
+        "users",
+    )
+    assert result["points_positifs"] == []
 
     with pytest.raises(ValueError, match="score_securite"):
         LLMEngine._validate_security_response(
@@ -455,6 +586,41 @@ def test_llm_security_response_validates_required_fields():
             },
             "users",
         )
+
+
+def test_security_assessment_retries_when_required_fields_are_missing(monkeypatch):
+    from llm_engine import LLMEngine
+
+    engine = LLMEngine(client=object())
+    generated = [
+        json.dumps({"risques": []}),
+        json.dumps(
+            {
+                "score_securite": 75,
+                "niveau_risque": "moyen",
+                "risques": [],
+                "points_positifs": [],
+            }
+        ),
+    ]
+    contexts = []
+
+    def generate(_prompt_key, variables, context, **_kwargs):
+        contexts.append(context)
+        return generated.pop(0)
+
+    monkeypatch.setattr(engine, "generate", generate)
+
+    result = engine.assess_security(
+        [{"GRANTEE": "APP_USER"}],
+        "privileges",
+        context="Contexte documentaire",
+    )
+
+    assert result["score_securite"] == 75
+    assert len(contexts) == 2
+    assert "FORMAT CORRECTION" in contexts[1]
+    assert "score_securite" in contexts[1]
 
 
 def test_llm_query_response_rejects_missing_optimizations():
@@ -544,6 +710,9 @@ def test_home_page_displays_simulator_performance_metrics(tmp_path, monkeypatch)
     class HomeRAG:
         collection = HomeCollection()
 
+    class HomeExtractor:
+        use_mock = True
+
     class OfflineOracle:
         connection = None
 
@@ -551,12 +720,16 @@ def test_home_page_displays_simulator_performance_metrics(tmp_path, monkeypatch)
         import streamlit as st
 
         st.session_state.security_results = None
-        return {"llm": HomeLLM(), "rag": HomeRAG()}
+        return {
+            "llm": HomeLLM(),
+            "rag": HomeRAG(),
+            "extractor": HomeExtractor(),
+        }
 
     monkeypatch.setattr(dashboard_common, "initialize_page", initialize_page)
     monkeypatch.setattr(query_optimizer, "OracleConnector", OfflineOracle)
     app = AppTest.from_file(
-        str(Path(__file__).resolve().parent.parent / "src" / "dashboard.py")
+        str(Path(__file__).resolve().parent.parent / "src" / "Accueil.py")
     ).run(timeout=20)
 
     assert not app.exception
@@ -564,6 +737,183 @@ def test_home_page_displays_simulator_performance_metrics(tmp_path, monkeypatch)
     assert metrics["Requêtes analysées"] == "3"
     assert metrics["Requêtes lentes"] == "2"
     assert metrics["Temps total"] == "1.70 s"
+
+
+def test_performance_metrics_accept_elapsed_time_seconds(tmp_path):
+    from query_optimizer import QueryOptimizer
+
+    pd.DataFrame(
+        {
+            "SQL_ID": ["sql_1", "sql_2"],
+            "ELAPSED_TIME_SEC": [0.25, 1.25],
+        }
+    ).to_csv(tmp_path / "sql_stats.csv", index=False)
+
+    metrics = QueryOptimizer(
+        llm=FakeLLM(),
+        rag=FakeRAG(),
+    ).get_performance_metrics(data_dir=tmp_path)
+
+    assert "error" not in metrics
+    assert metrics["total_queries"] == 2
+    assert metrics["slow_queries_count"] == 1
+    assert metrics["total_execution_time_seconds"] == pytest.approx(1.5)
+    assert metrics["avg_query_time_ms"] == pytest.approx(750)
+
+
+def test_home_page_explains_when_performance_metrics_are_unavailable(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    import dashboard_common
+    import query_optimizer
+
+    class HomeLLM:
+        provider = "test"
+
+    class HomeCollection:
+        def count(self):
+            return 0
+
+    class HomeRAG:
+        collection = HomeCollection()
+
+    class HomeExtractor:
+        use_mock = True
+
+    class OfflineOracle:
+        connection = None
+
+    def initialize_page(_page_title):
+        import streamlit as st
+
+        st.session_state.security_results = None
+        return {
+            "llm": HomeLLM(),
+            "rag": HomeRAG(),
+            "extractor": HomeExtractor(),
+        }
+
+    monkeypatch.setattr(dashboard_common, "initialize_page", initialize_page)
+    monkeypatch.setattr(query_optimizer, "OracleConnector", OfflineOracle)
+    monkeypatch.setattr(
+        query_optimizer.QueryOptimizer,
+        "get_performance_metrics",
+        lambda _self, **_kwargs: {"error": "Source indisponible"},
+    )
+    app = AppTest.from_file(
+        str(Path(__file__).resolve().parent.parent / "src" / "Accueil.py")
+    ).run(timeout=20)
+
+    assert not app.exception
+    assert "Métriques indisponibles" in app.warning[0].value
+    assert "graphique est indisponible" in app.info[0].value
+    assert [metric.value for metric in app.get("metric")[:4]] == ["—"] * 4
+
+
+def test_security_page_displays_invalid_json_error_without_traceback(monkeypatch):
+    from streamlit.testing.v1 import AppTest
+
+    import dashboard_common
+    import security_audit
+
+    def initialize_page(_page_title):
+        import streamlit as st
+
+        st.session_state.security_results = None
+        return {"llm": FakeLLM(), "rag": FakeRAG()}
+
+    monkeypatch.setattr(dashboard_common, "initialize_page", initialize_page)
+    monkeypatch.setattr(
+        security_audit.SecurityAuditor,
+        "audit_full",
+        lambda _self, _data_dir, use_llm: (_ for _ in ()).throw(
+            ValueError("La réponse du LLM ne contient pas d'objet JSON valide.")
+        ),
+    )
+    security_page = (
+        Path(__file__).resolve().parent.parent
+        / "src"
+        / "pages"
+        / "2_Sécurité.py"
+    )
+    app = AppTest.from_file(str(security_page)).run(timeout=20)
+    assert not app.exception
+
+    app.button[0].click().run(timeout=20)
+
+    assert not app.exception
+    assert any("Échec de l’audit" in error.value for error in app.error)
+    assert all("Traceback" not in error.value for error in app.error)
+
+
+def test_security_audit_rules_only_completes_without_calling_llm(
+    tmp_path, fake_components
+):
+    from security_audit import SecurityAuditor
+
+    llm, rag = fake_components
+    pd.DataFrame(
+        [
+            {
+                "USERNAME": "HR",
+                "ACCOUNT_STATUS": "OPEN",
+                "PROFILE": "DEFAULT",
+                "CREATED": "2024-01-01",
+            }
+        ]
+    ).to_csv(tmp_path / "security_config_users.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "GRANTEE": "APP_USER",
+                "PRIVILEGE": "ALTER SYSTEM",
+                "ADMIN_OPTION": "NO",
+            }
+        ]
+    ).to_csv(tmp_path / "security_config_privileges.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "GRANTEE": "APP_USER",
+                "GRANTED_ROLE": "DBA",
+                "ADMIN_OPTION": "YES",
+                "DEFAULT_ROLE": "YES",
+            }
+        ]
+    ).to_csv(tmp_path / "user_roles.csv", index=False)
+    pd.DataFrame(
+        [
+            {
+                "PROFILE": "APP_PROFILE",
+                "RESOURCE_NAME": "FAILED_LOGIN_ATTEMPTS",
+                "LIMIT": "10",
+            },
+            {
+                "PROFILE": "APP_PROFILE",
+                "RESOURCE_NAME": "PASSWORD_LIFE_TIME",
+                "LIMIT": "UNLIMITED",
+            },
+            {
+                "PROFILE": "APP_PROFILE",
+                "RESOURCE_NAME": "PASSWORD_VERIFY_FUNCTION",
+                "LIMIT": "NULL",
+            },
+        ]
+    ).to_csv(tmp_path / "security_config_profiles.csv", index=False)
+
+    result = SecurityAuditor(llm=llm, rag=rag).audit_full(
+        tmp_path,
+        use_llm=False,
+    )
+
+    assert result["analysis_mode"] == "rules_only"
+    assert result["resume"]["total_risques"] >= 6
+    assert all(
+        audit["nombre_lots_llm"] == 0
+        for audit in result["audits"].values()
+    )
+    assert llm.security_inputs == {}
+    assert list((tmp_path / "reports").glob("security_audit_*.json"))
 
 
 def test_retrieval_evaluation_dataset_and_metrics():

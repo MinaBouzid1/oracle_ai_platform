@@ -11,7 +11,7 @@ python -m pip install -r requirements.txt
 Copy-Item .env.example .env
 python src/data_extractor.py --quick --mode mock
 python src/rag_setup.py
-streamlit run src/dashboard.py
+streamlit run src/Accueil.py
 ```
 
 The first RAG setup may download `intfloat/multilingual-e5-small`. Configure and

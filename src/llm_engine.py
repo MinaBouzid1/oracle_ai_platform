@@ -36,6 +36,7 @@ class LLMEngine:
         )
         self.client = client
         self.model = None
+        self.initialization_error = None
         self.max_retries = 3
         self.retry_delay = 2
         
@@ -95,7 +96,7 @@ class LLMEngine:
                 
         except Exception as e:
             logger.error(f"❌ Erreur initialisation client : {e}")
-            raise
+            self.initialization_error = str(e)
     
     def generate(
         self, 
@@ -103,7 +104,8 @@ class LLMEngine:
         variables: Optional[Dict] = None,
         context: Optional[str] = None,
         temperature: float = 0.3,
-        max_tokens: int = 2000
+        max_tokens: int = 2000,
+        json_mode: bool = False,
     ) -> str:
         """
         Génère une réponse LLM à partir d'un prompt template
@@ -119,6 +121,12 @@ class LLMEngine:
             Réponse du LLM (str)
         """
         variables = variables or {}
+
+        if self.initialization_error:
+            raise RuntimeError(
+                f"Le fournisseur LLM n'est pas configuré : "
+                f"{self.initialization_error}"
+            )
         
         # Récupérer le prompt template
         prompt_config = self._get_prompt_config(prompt_key)
@@ -127,6 +135,11 @@ class LLMEngine:
         
         # Construire les messages
         system_prompt = prompt_config.get('system', '')
+        if json_mode:
+            system_prompt += (
+                "\n\nReturn exactly one valid JSON object. Do not include "
+                "Markdown fences, explanations, or text before or after it."
+            )
         user_prompt = prompt_config['user']
         
         # Injecter les variables
@@ -145,25 +158,94 @@ class LLMEngine:
                     system_prompt=system_prompt,
                     user_prompt=user_prompt,
                     temperature=temperature,
-                    max_tokens=max_tokens
+                    max_tokens=max_tokens,
+                    json_mode=json_mode,
                 )
+                if not isinstance(response, str) or not response.strip():
+                    raise ValueError("Le fournisseur LLM a retourné une réponse vide.")
                 logger.success(f"✅ Réponse générée ({len(response)} chars)")
                 return response
                 
             except Exception as e:
-                logger.warning(f"⚠️  Tentative {attempt + 1}/{self.max_retries} échouée: {e}")
+                status_code = getattr(e, "status_code", None)
+                error_code = getattr(e, "code", None)
+                if not isinstance(error_code, str):
+                    error_code = None
+                if (
+                    isinstance(status_code, int)
+                    and 400 <= status_code < 500
+                    and status_code not in {429}
+                ):
+                    if status_code == 401:
+                        message = (
+                            "Authentification refusée par le fournisseur LLM. "
+                            "Vérifiez la clé API configurée."
+                        )
+                    elif status_code == 404:
+                        message = (
+                            f"Le modèle LLM '{self.model}' n'est pas disponible "
+                            f"pour le fournisseur '{self.provider}'. Vérifiez le "
+                            "nom exact du modèle dans la configuration."
+                        )
+                    elif status_code == 400 and json_mode:
+                        message = (
+                            f"Le fournisseur '{self.provider}' a refusé le mode "
+                            f"JSON pour le modèle '{self.model}'. Choisissez un "
+                            "modèle qui prend en charge les réponses JSON."
+                        )
+                    else:
+                        message = (
+                            f"Le fournisseur LLM a refusé la requête "
+                            f"(HTTP {status_code}). Vérifiez la configuration."
+                        )
+                    raise RuntimeError(message) from e
+
+                logger.warning(
+                    f"⚠️  Tentative {attempt + 1}/{self.max_retries} échouée "
+                    f"(HTTP {status_code or 'n/a'}, "
+                    f"{error_code or type(e).__name__})"
+                )
                 if attempt < self.max_retries - 1:
-                    time.sleep(self.retry_delay)
+                    time.sleep(self.retry_delay * (2 ** attempt))
                 else:
                     logger.error(f"❌ Échec après {self.max_retries} tentatives")
-                    raise
+                    error_name = type(e).__name__.lower()
+                    if "authentication" in error_name:
+                        raise RuntimeError(
+                            "Authentification refusée par le fournisseur LLM. "
+                            "Vérifiez la clé API configurée."
+                        ) from e
+                    if status_code == 429:
+                        raise RuntimeError(
+                            f"Le fournisseur '{self.provider}' a limité la "
+                            "requête (HTTP 429). Vérifiez le quota et la limite "
+                            "de requêtes, puis réessayez."
+                        ) from e
+                    if isinstance(status_code, int) and status_code >= 500:
+                        raise RuntimeError(
+                            f"Le fournisseur '{self.provider}' est temporairement "
+                            f"indisponible (HTTP {status_code}). Réessayez plus tard."
+                        ) from e
+                    if "timeout" in error_name or "connection" in error_name:
+                        raise RuntimeError(
+                            f"Impossible de joindre le fournisseur "
+                            f"'{self.provider}' (délai réseau ou connexion)."
+                        ) from e
+                    raise RuntimeError(
+                        f"Erreur du fournisseur '{self.provider}' "
+                        f"({type(e).__name__}"
+                        + (f", HTTP {status_code}" if status_code else "")
+                        + (f", code {error_code}" if error_code else "")
+                        + "). Consultez le journal pour le diagnostic."
+                    ) from e
     
     def _call_llm(
         self, 
         system_prompt: str, 
         user_prompt: str,
         temperature: float,
-        max_tokens: int
+        max_tokens: int,
+        json_mode: bool = False,
     ) -> str:
         """Appel réel au LLM selon le provider"""
         
@@ -185,11 +267,15 @@ class LLMEngine:
                 messages.append({"role": "system", "content": system_prompt})
             messages.append({"role": "user", "content": user_prompt})
             
+            request_options = {}
+            if json_mode:
+                request_options["response_format"] = {"type": "json_object"}
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
                 temperature=temperature,
-                max_tokens=max_tokens
+                max_tokens=max_tokens,
+                **request_options,
             )
             return response.choices[0].message.content
         
@@ -199,11 +285,15 @@ class LLMEngine:
                 messages.append({"role": "system", "content": system_prompt})
             messages.append({"role": "user", "content": user_prompt})
             
+            request_options = {}
+            if json_mode:
+                request_options["response_format"] = {"type": "json_object"}
             response = self.client.chat.completions.create(
                 model=self.model,
                 messages=messages,
                 temperature=temperature,
-                max_tokens=max_tokens
+                max_tokens=max_tokens,
+                **request_options,
             )
             return response.choices[0].message.content
         
@@ -219,6 +309,7 @@ class LLMEngine:
                     "model": self.model,
                     "prompt": full_prompt,
                     "stream": False,
+                    **({"format": "json"} if json_mode else {}),
                     "options": {
                         "temperature": temperature,
                         "num_predict": max_tokens
@@ -252,38 +343,44 @@ class LLMEngine:
         return result
     
     def _parse_json_response(self, response: str) -> Dict:
-        """Parse uniquement un objet JSON valide, éventuellement entouré de fences."""
+        """Parse un objet JSON, même entouré de texte ou de fences Markdown."""
         candidate = response.strip()
-        fenced = re.fullmatch(
-            r"```(?:json)?\s*(.*?)\s*```",
-            candidate,
-            flags=re.IGNORECASE | re.DOTALL,
+        decoder = json.JSONDecoder()
+        candidates = [candidate]
+        candidates.extend(
+            match.group(1).strip()
+            for match in re.finditer(
+                r"```(?:json)?\s*(.*?)\s*```",
+                candidate,
+                flags=re.IGNORECASE | re.DOTALL,
+            )
         )
-        if fenced:
-            candidate = fenced.group(1).strip()
 
-        json_start = candidate.find("{")
-        if json_start < 0:
-            raise ValueError("La réponse du LLM ne contient pas d'objet JSON.")
+        for text in candidates:
+            try:
+                result = json.loads(text)
+            except json.JSONDecodeError:
+                result = None
+            if isinstance(result, dict):
+                return result
 
-        try:
-            result, parsed_length = json.JSONDecoder().raw_decode(
-                candidate[json_start:]
-            )
-        except json.JSONDecodeError as error:
-            logger.error("La réponse du LLM contient un JSON invalide.")
-            raise ValueError("La réponse du LLM contient un JSON invalide.") from error
+            for json_start, character in enumerate(text):
+                if character != "{":
+                    continue
+                try:
+                    result, _ = decoder.raw_decode(text[json_start:])
+                except json.JSONDecodeError:
+                    continue
+                if isinstance(result, dict):
+                    return result
 
-        if candidate[json_start + parsed_length:].strip():
-            raise ValueError(
-                "La réponse du LLM contient du texte après l'objet JSON."
-            )
-        if not isinstance(result, dict):
-            raise ValueError("La réponse JSON du LLM doit être un objet.")
-        return result
+        raise ValueError(
+            "La réponse du LLM ne contient pas d'objet JSON valide."
+        )
 
     @staticmethod
     def _validate_security_response(result: Dict, config_type: str) -> Dict:
+        result.setdefault("points_positifs", [])
         required = ("score_securite", "niveau_risque", "risques", "points_positifs")
         missing = [field for field in required if field not in result]
         if missing:
@@ -499,7 +596,8 @@ class LLMEngine:
             'optimization.explain_slow_query',
             variables=variables,
             context=context,
-            temperature=0.2
+            temperature=0.2,
+            json_mode=True,
         )
         
         return self._validate_query_response(self._parse_json_response(response))
@@ -531,15 +629,39 @@ class LLMEngine:
         )
         variables = {data_variable: data_str}
         
-        response = self.generate(
-            prompt_key,
-            variables=variables,
-            context=context,
-            temperature=0.1  # Très déterministe pour la sécurité
-        )
-        
-        result = self._parse_json_response(response)
-        return self._validate_security_response(result, config_type)
+        for attempt in range(2):
+            request_context = context
+            if attempt:
+                correction = (
+                    "FORMAT CORRECTION: The previous response failed schema "
+                    "validation. Return one JSON object with all required "
+                    "top-level fields: score_securite (number from 0 to 100), "
+                    "niveau_risque (critique, haut, moyen, or faible), "
+                    "risques (array of risk objects), and points_positifs "
+                    "(array of strings; use [] if there are none). Do not omit "
+                    "fields and do not add prose."
+                )
+                request_context = "\n\n".join(
+                    part for part in (context, correction) if part
+                )
+
+            response = self.generate(
+                prompt_key,
+                variables=variables,
+                context=request_context,
+                temperature=0.1,
+                json_mode=True,
+            )
+            try:
+                result = self._parse_json_response(response)
+                return self._validate_security_response(result, config_type)
+            except ValueError:
+                if attempt:
+                    raise
+                logger.warning(
+                    "La réponse d'audit de sécurité est invalide; "
+                    "nouvelle génération avec le schéma requis."
+                )
     
     def detect_anomaly(self, log_entry: Dict, historical_context: str = "", rag_context: str = "") -> Dict:
         """
@@ -564,7 +686,8 @@ class LLMEngine:
             'anomaly.classify_log',
             variables=variables,
             context=rag_context,
-            temperature=0.1
+            temperature=0.1,
+            json_mode=True,
         )
         
         return self._validate_anomaly_response(
@@ -585,7 +708,8 @@ class LLMEngine:
             'backup.recommend_strategy',
             variables=requirements,
             context=context,
-            temperature=0.2
+            temperature=0.2,
+            json_mode=True,
         )
         
         return self._validate_backup_response(

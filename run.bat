@@ -19,16 +19,12 @@ REM Activer l'environnement
 echo Activation de l'environnement...
 call venv\Scripts\activate.bat
 
-REM Installer les dépendances
-echo Installation des dependances...
-pip install -q -r requirements.txt
-
-REM Vérifier .env
-if not exist ".env" (
-    echo Fichier .env non trouve
-    echo Copiez .env.example vers .env
-    pause
-    exit /b 1
+REM Installer les dépendances si nécessaire
+echo Verification des dependances...
+python -m pip show streamlit >nul 2>&1
+if errorlevel 1 (
+    echo Installation des dependances...
+    python -m pip install -r requirements.txt
 )
 
 REM Créer les répertoires
@@ -65,7 +61,7 @@ echo Appuyez sur Ctrl+C pour arreter
 echo.
 
 REM Lancer Streamlit
-streamlit run src\dashboard.py --server.port=8501 --server.address=localhost
+streamlit run src\Accueil.py --server.port=8501 --server.address=localhost
 
 REM Désactiver l'environnement
 call deactivate

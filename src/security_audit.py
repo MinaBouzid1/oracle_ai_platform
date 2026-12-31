@@ -60,7 +60,7 @@ class SecurityAuditor:
         
         logger.info("🔒 Initialisation du Security Auditor")
     
-    def audit_full(self, data_dir=None) -> Dict:
+    def audit_full(self, data_dir=None, use_llm=True) -> Dict:
         """
         Audit complet de sécurité
         
@@ -74,6 +74,7 @@ class SecurityAuditor:
         
         results = {
             'timestamp': datetime.now().isoformat(),
+            'analysis_mode': 'llm_and_rules' if use_llm else 'rules_only',
             'audits': {},
             'score_global': 0,
             'niveau_risque_global': 'inconnu',
@@ -82,22 +83,22 @@ class SecurityAuditor:
         
         # 1. Audit des utilisateurs
         logger.info("\n📊 1/4 - Audit des comptes utilisateurs...")
-        users_result = self._audit_users(data_dir)
+        users_result = self._audit_users(data_dir, use_llm=use_llm)
         results['audits']['users'] = users_result
         
         # 2. Audit des privilèges
         logger.info("\n📊 2/4 - Audit des privilèges système...")
-        privs_result = self._audit_privileges(data_dir)
+        privs_result = self._audit_privileges(data_dir, use_llm=use_llm)
         results['audits']['privileges'] = privs_result
         
         # 3. Audit des rôles accordés
         logger.info("\n📊 3/4 - Audit des rôles accordés...")
-        roles_result = self._audit_roles(data_dir)
+        roles_result = self._audit_roles(data_dir, use_llm=use_llm)
         results['audits']['roles'] = roles_result
 
         # 4. Audit des profils de mot de passe exportés
         logger.info("\n📊 4/4 - Audit des profils de mot de passe...")
-        profiles_result = self._audit_profiles(data_dir)
+        profiles_result = self._audit_profiles(data_dir, use_llm=use_llm)
         results['audits']['profiles'] = profiles_result
         
         # Calcul du score global
@@ -120,7 +121,7 @@ class SecurityAuditor:
         self.audit_results = results
         return results
     
-    def _audit_users(self, data_dir: str) -> Dict:
+    def _audit_users(self, data_dir: str, use_llm=True) -> Dict:
         """Audit des comptes utilisateurs"""
         users_file = f"{data_dir}/security_config_users.csv"
         
@@ -156,19 +157,79 @@ class SecurityAuditor:
             }
             for _, user in users_df.iterrows()
         ]
-        result = self._audit_in_batches(
-            "users",
-            users_summary,
-            self.USER_BATCH_SIZE,
-            context,
+        result = (
+            self._audit_in_batches(
+                "users",
+                users_summary,
+                self.USER_BATCH_SIZE,
+                context,
+            )
+            if use_llm
+            else self._rules_only_result(len(users_summary))
         )
         deterministic_risks = self._user_security_rules(users_summary)
         self._apply_deterministic_risks(result, deterministic_risks)
         logger.success(f"   ✅ {len(users_summary)} utilisateurs audités")
         logger.info(f"   ⚠️  Risques détectés : {len(result['risques'])}")
         return result
+
+    @staticmethod
+    def _profile_security_rules(profiles: List[Dict]) -> List[Dict]:
+        findings = []
+        limits = {}
+        for row in profiles:
+            profile = str(row.get("PROFILE") or "").strip().upper()
+            resource = str(row.get("RESOURCE_NAME") or "").strip().upper()
+            value = str(row.get("LIMIT") or "").strip().upper()
+            if profile and resource:
+                limits.setdefault(profile, {})[resource] = value
+
+        checks = (
+            (
+                "FAILED_LOGIN_ATTEMPTS",
+                lambda value: value in {"UNLIMITED", "NULL"}
+                or (value.isdigit() and int(value) > 5),
+                "Nombre de tentatives de connexion autorisées trop élevé",
+                "haute",
+                "Limiter les échecs de connexion à cinq tentatives ou moins.",
+            ),
+            (
+                "PASSWORD_LIFE_TIME",
+                lambda value: value == "UNLIMITED"
+                or (value.isdigit() and int(value) > 90),
+                "Durée de vie du mot de passe sans limite ou trop longue",
+                "haute",
+                "Définir une durée de vie du mot de passe de 90 jours maximum.",
+            ),
+            (
+                "PASSWORD_VERIFY_FUNCTION",
+                lambda value: value in {"", "NULL", "UNLIMITED"},
+                "Fonction de vérification du mot de passe absente",
+                "haute",
+                "Configurer une fonction de vérification de complexité du mot de passe.",
+            ),
+        )
+        for profile, profile_limits in limits.items():
+            for resource, is_risky, title, severity, recommendation in checks:
+                value = profile_limits.get(resource)
+                if value is not None and is_risky(value):
+                    findings.append({
+                        "titre": f"{title} : {profile}",
+                        "severite": severity,
+                        "description": (
+                            f"Le profil {profile} définit {resource} à {value}."
+                        ),
+                        "impact": (
+                            "Une politique de mot de passe insuffisante augmente "
+                            "le risque d'accès non autorisé."
+                        ),
+                        "recommandation": recommendation,
+                        "cible": profile,
+                        "source_regle": "limites du profil de mot de passe",
+                    })
+        return findings
     
-    def _audit_privileges(self, data_dir: str) -> Dict:
+    def _audit_privileges(self, data_dir: str, use_llm=True) -> Dict:
         """Audit des privilèges système"""
         privs_file = f"{data_dir}/security_config_privileges.csv"
         
@@ -201,11 +262,15 @@ class SecurityAuditor:
             }
             for row in privs_df.to_dict("records")
         ]
-        result = self._audit_in_batches(
-            "privileges",
-            privs_summary,
-            self.PRIVILEGE_BATCH_SIZE,
-            context,
+        result = (
+            self._audit_in_batches(
+                "privileges",
+                privs_summary,
+                self.PRIVILEGE_BATCH_SIZE,
+                context,
+            )
+            if use_llm
+            else self._rules_only_result(len(privs_summary))
         )
         deterministic_risks = self._privilege_security_rules(privs_summary)
         self._apply_deterministic_risks(result, deterministic_risks)
@@ -213,7 +278,7 @@ class SecurityAuditor:
         logger.info(f"   ⚠️  Risques détectés : {len(result['risques'])}")
         return result
 
-    def _audit_roles(self, data_dir: str) -> Dict:
+    def _audit_roles(self, data_dir: str, use_llm=True) -> Dict:
         """Audit des rôles accordés aux utilisateurs."""
         roles_file = os.path.join(data_dir, "user_roles.csv")
         if not os.path.exists(roles_file):
@@ -246,11 +311,15 @@ class SecurityAuditor:
             top_k=3,
         )
         context = "\n\n".join(doc["document"] for doc in context_docs)
-        result = self._audit_in_batches(
-            "roles",
-            roles,
-            self.ROLE_BATCH_SIZE,
-            context,
+        result = (
+            self._audit_in_batches(
+                "roles",
+                roles,
+                self.ROLE_BATCH_SIZE,
+                context,
+            )
+            if use_llm
+            else self._rules_only_result(len(roles))
         )
         self._apply_deterministic_risks(
             result,
@@ -310,6 +379,16 @@ class SecurityAuditor:
             "points_positifs": positives,
             "nombre_enregistrements_audites": len(records),
             "nombre_lots_llm": len(batches),
+        }
+
+    def _rules_only_result(self, record_count: int) -> Dict:
+        return {
+            "score_securite": 100,
+            "niveau_risque": "faible",
+            "risques": [],
+            "points_positifs": [],
+            "nombre_enregistrements_audites": record_count,
+            "nombre_lots_llm": 0,
         }
 
     @staticmethod
@@ -412,7 +491,7 @@ class SecurityAuditor:
         result["score_securite"] = min(result["score_securite"], cap)
         result["niveau_risque"] = self._get_risk_level(result["score_securite"])
     
-    def _audit_profiles(self, data_dir: str) -> Dict:
+    def _audit_profiles(self, data_dir: str, use_llm=True) -> Dict:
         """Audit les limites de mot de passe exportées depuis DBA_PROFILES."""
         profiles_file = os.path.join(data_dir, "security_config_profiles.csv")
         if not os.path.exists(profiles_file):
@@ -444,12 +523,19 @@ class SecurityAuditor:
         )
         context = "\n\n".join([doc['document'] for doc in context_docs])
         profile_data = json.dumps(profile_records, ensure_ascii=False, indent=2)
-        result = self.llm.assess_security(
-            profile_data,
-            "profiles",
-            context=context,
-        )
-        result["nombre_enregistrements_audites"] = len(profile_records)
+        if use_llm:
+            result = self.llm.assess_security(
+                profile_data,
+                "profiles",
+                context=context,
+            )
+            result["nombre_enregistrements_audites"] = len(profile_records)
+        else:
+            result = self._rules_only_result(len(profile_records))
+            self._apply_deterministic_risks(
+                result,
+                self._profile_security_rules(profile_records),
+            )
         if "error" not in result:
             logger.success(
                 f"   ✅ {len(profile_records)} limites auditées; "

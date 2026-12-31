@@ -16,22 +16,22 @@ class MockOracle:
     
     def __init__(self):
         self.connected = False
-        print("🔄 Initialisation du simulateur Oracle...")
+        print("Initialisation du simulateur Oracle...")
     
     def connect(self):
         """Simule une connexion à Oracle"""
         self.connected = True
-        print("✅ Connecté au simulateur Oracle")
+        print("Connecte au simulateur Oracle")
         return True
     
     def disconnect(self):
         """Simule la déconnexion"""
         self.connected = False
-        print("🔌 Déconnecté du simulateur Oracle")
+        print("Deconnecte du simulateur Oracle")
     
     def get_audit_logs(self, limit=100):
         """Génère des logs d'audit synthétiques"""
-        print(f"📊 Génération de {limit} logs d'audit...")
+        print(f"Generation de {limit} logs d'audit...")
         
         users = ['SCOTT', 'HR', 'ADMIN', 'APP_USER', 'DBA_JOHN', 'ANALYST']
         actions = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER']

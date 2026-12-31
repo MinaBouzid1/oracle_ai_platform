@@ -21,14 +21,7 @@ source venv/bin/activate
 
 # Vérifier les dépendances
 echo "📦 Vérification des dépendances..."
-pip install -q -r requirements.txt
-
-# Vérifier la configuration
-if [ ! -f ".env" ]; then
-    echo "⚠️  Fichier .env non trouvé"
-    echo "💡 Copiez .env.example vers .env et configurez vos clés API"
-    exit 1
-fi
+python -m pip show streamlit >/dev/null 2>&1 || pip install -q -r requirements.txt
 
 # Créer les répertoires nécessaires
 echo "📁 Création des répertoires..."
@@ -64,7 +57,7 @@ echo "💡 Appuyez sur Ctrl+C pour arrêter"
 echo ""
 
 # Lancer Streamlit
-streamlit run src/dashboard.py --server.port=8501 --server.address=localhost
+streamlit run src/Accueil.py --server.port=8501 --server.address=localhost
 
 # Désactiver l'environnement à la sortie
 deactivate

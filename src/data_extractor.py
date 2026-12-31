@@ -14,6 +14,11 @@ import json
 from datetime import datetime
 from project_paths import ORACLE_EXPORTS_DIR
 
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
+
 # Import du connecteur Oracle
 try:
     from oracle_connector import OracleConnector

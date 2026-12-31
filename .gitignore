@@ -13,3 +13,6 @@ __pycache__/
 data/oracle_exports/
 data/synthetic_data/
 src/data/
+./venv
+# Python virtual environment
+venv/

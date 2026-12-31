@@ -1,0 +1,90 @@
+.stApp {
+    background: #F7F8FA;
+}
+
+[data-testid="stSidebar"] {
+    background: #FFFFFF;
+    border-right: 1px solid #E5E7EB;
+}
+
+[data-testid="stSidebarNav"] a {
+    border-radius: 8px;
+    color: #374151;
+}
+
+[data-testid="stSidebarNav"] a[aria-current="page"] {
+    background: #FCECE9;
+    color: #8F2B1E;
+    font-weight: 600;
+}
+
+[data-testid="stMetric"] {
+    background: #FFFFFF !important;
+    border: 1px solid #E5E7EB !important;
+    border-radius: 8px !important;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06) !important;
+    padding: 16px !important;
+}
+
+.stButton > button,
+div[data-baseweb="input"] input,
+div[data-baseweb="select"] > div,
+[data-testid="stExpander"] {
+    border-radius: 8px;
+}
+
+[data-testid="stCaptionContainer"] p {
+    color: #6B7280 !important;
+    opacity: 1 !important;
+}
+
+[data-testid="stDataFrame"] {
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    overflow: hidden;
+}
+
+[data-testid="stForm"] {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    box-shadow: 0 1px 2px rgba(17, 24, 39, 0.06);
+}
+
+.risk-badge {
+    background: #FFFFFF;
+    border: 1px solid #E5E7EB;
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    justify-content: center;
+    min-height: 74px;
+    padding: 16px;
+}
+
+.risk-badge span {
+    color: #6B7280;
+    font-size: 0.875rem;
+}
+
+.risk-badge strong {
+    font-size: 1.5rem;
+}
+
+.risk-badge--low strong {
+    color: #067647;
+}
+
+.risk-badge--medium strong {
+    color: #B54708;
+}
+
+.risk-badge--high strong,
+.risk-badge--critical strong {
+    color: #B42318;
+}
+
+.risk-badge--unknown strong {
+    color: #374151;
+}

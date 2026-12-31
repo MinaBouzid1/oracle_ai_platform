@@ -4,7 +4,7 @@ An academic Oracle administration assistant that combines a Streamlit interface,
 
 ## What it does
 
-- **Security:** reviews exported accounts, system privileges, role grants, and password profiles in batches, combines deterministic checks with LLM findings, and saves a JSON report.
+- **Security:** reviews exported accounts, system privileges, role grants, and password profiles, combines deterministic checks with optional LLM findings, and saves a JSON report. The local-rules mode works without an LLM and labels reports accordingly.
 - **Performance:** reads SQL statistics and optional AWR exports, then displays LLM optimization suggestions for DBA review.
 - **Backup and recovery:** produces rule-based RMAN strategy suggestions and recovery guidance.
 - **Oracle assistant:** searches the local knowledge base and displays retrieved document sources with each answer.
@@ -94,14 +94,14 @@ Copy-Item .env.example .env
 
 On macOS or Linux, activate with `source venv/bin/activate` and copy the template with `cp .env.example .env`.
 
-Edit `.env` for the chosen LLM provider. The example defaults to Ollama with `OLLAMA_MODEL=llama2`; start Ollama and make that model available before making LLM requests. For a hosted provider, set `LLM_PROVIDER` and the corresponding API key. Never commit `.env`.
+Edit `.env` for the chosen LLM provider. The example defaults to Ollama with `OLLAMA_MODEL=qwen2.5:7b`; start Ollama and run `ollama pull qwen2.5:7b` before making LLM requests. For a hosted provider, set `LLM_PROVIDER` and the corresponding API key. Never commit `.env`.
 
 ## Run
 
 Start the multipage app from the repository root:
 
 ```bash
-streamlit run src/dashboard.py
+streamlit run src/Accueil.py
 ```
 
 It is also possible to generate simulator exports and initialize the local vector index first:
@@ -149,7 +149,7 @@ python eval/evaluate_retrieval.py --output eval/results.json
 | Hybrid candidate | Dense vs. BM25/RRF on the same set | Hybrid Hit@3 80.0%, Hit@5 83.3%, MRR 71.8%; not retained because MRR regressed from dense's 75.1% |
 | Relevance cutoff | E5; 30-question holdout (15 in-scope, 15 off-topic); cutoff 0.840408 | 29/30 correct (96.7%): 14/15 in-scope accepted, 15/15 off-topic rejected |
 | Oracle XE before-index baseline | Five static SELECTs; five timed runs per query | All observed plans used full table scans; medians below |
-| Automated tests | `python -m pytest -q` | 42 passed; one third-party deprecation warning |
+| Automated tests | `python -m pytest -q` | 52 passed; one third-party deprecation warning |
 
 **Question-review status:** the 30-question retrieval-ranking labels are still draft and have not been confirmed as reviewed by the user. The separate relevance calibration used 30 in-scope and 30 off-topic French questions; it does not establish that the ranking labels were user-reviewed. The answer-evaluation sheet is also ungraded.
 
@@ -173,7 +173,7 @@ The offline suite uses simulated Oracle/LLM/RAG dependencies and temporary direc
 python -m pytest -q
 ```
 
-The current suite has **42 passing tests**. GitHub Actions runs it on pushes and pull requests using Python 3.10.
+The current suite has **52 passing tests**. GitHub Actions runs it on pushes and pull requests using Python 3.10.
 
 ## Security and limitations
 

@@ -117,10 +117,35 @@ class QueryOptimizer:
                         )
                     }
                 awr_data = pd.read_csv(sql_stats_file)
-                if "ELAPSED_TIME" not in awr_data.columns:
+
+            if "ELAPSED_TIME" not in awr_data.columns:
+                if "ELAPSED_TIME_SEC" in awr_data.columns:
+                    awr_data["ELAPSED_TIME"] = (
+                        pd.to_numeric(awr_data["ELAPSED_TIME_SEC"], errors="coerce")
+                        * 1_000_000
+                    )
+                elif "TOTAL_ELAPSED_SEC" in awr_data.columns:
+                    awr_data["ELAPSED_TIME"] = (
+                        pd.to_numeric(
+                            awr_data["TOTAL_ELAPSED_SEC"], errors="coerce"
+                        )
+                        * 1_000_000
+                    )
+                elif "ELAPSED_TIME_MS" in awr_data.columns:
+                    awr_data["ELAPSED_TIME"] = (
+                        pd.to_numeric(
+                            awr_data["ELAPSED_TIME_MS"], errors="coerce"
+                        )
+                        * 1_000
+                    )
+                elif "ELAPSED_TIME_MICRO" in awr_data.columns:
+                    awr_data["ELAPSED_TIME"] = pd.to_numeric(
+                        awr_data["ELAPSED_TIME_MICRO"], errors="coerce"
+                    )
+                else:
                     return {
                         "error": (
-                            "La colonne ELAPSED_TIME est absente de sql_stats.csv"
+                            "Aucune colonne de temps reconnue dans sql_stats.csv"
                         )
                     }
             

@@ -1,5 +1,7 @@
 """Shared setup and presentation helpers for the Streamlit pages."""
 
+from pathlib import Path
+
 import streamlit as st
 
 from data_extractor import OracleDataExtractor
@@ -19,21 +21,15 @@ def _create_components():
 def initialize_page(page_title):
     st.set_page_config(
         page_title=f"{page_title} | Oracle AI Platform",
-        page_icon="⚡",
+        page_icon="◈",
         layout="wide",
         initial_sidebar_state="expanded",
     )
+    stylesheet = Path(__file__).with_name("dashboard.css").read_text(
+        encoding="utf-8"
+    )
     st.markdown(
-        """
-        <style>
-        .stApp { background: linear-gradient(135deg, #0f172a, #1e1b4b, #0f172a); }
-        [data-testid="stSidebar"] {
-            background: linear-gradient(180deg, #0f172a, #1e1b4b);
-        }
-        h1, h2, h3 { color: #f8fafc; }
-        .stApp, [data-testid="stSidebar"] { color: #cbd5e1; }
-        </style>
-        """,
+        f"<style>{stylesheet}</style>",
         unsafe_allow_html=True,
     )
 
@@ -51,27 +47,40 @@ def initialize_page(page_title):
     components = st.cache_resource(_create_components)()
     with st.sidebar:
         st.title("Oracle AI")
-        st.caption("Administration et analyse Oracle")
-        st.caption(f"LLM : {components['llm'].provider}")
-        st.caption(f"RAG : {components['rag'].collection.count()} chunks")
-        st.divider()
-        if st.button("Rafraîchir les données", use_container_width=True):
-            with st.spinner("Extraction simulée en cours..."):
-                succeeded = components["extractor"].extract_all()
-            if succeeded:
-                st.success("Données simulées actualisées.")
-            else:
-                st.error("L’extraction simulée a échoué.")
-
-        if st.button("Lancer un audit de sécurité", use_container_width=True):
-            try:
-                with st.spinner("Audit en cours..."):
-                    auditor = SecurityAuditor(
-                        llm=components["llm"],
-                        rag=components["rag"],
-                    )
-                    st.session_state.security_results = auditor.audit_full()
-                st.success("Audit terminé. Consultez la page Sécurité.")
-            except (ValueError, OSError, RuntimeError, ConnectionError) as error:
-                st.error(f"Échec de l’audit de sécurité : {error}")
+        st.caption("Administration de bases Oracle")
+        st.caption(f"LLM : {components['llm'].provider.capitalize()}")
+        st.caption(f"RAG : {components['rag'].collection.count()} passages")
+        oracle_mode = (
+            "Simulateur" if components["extractor"].use_mock else "Oracle réel"
+        )
+        st.caption(f"Mode Oracle : {oracle_mode}")
     return components
+
+
+def render_home_actions(components):
+    st.subheader("Actions rapides")
+    refresh_column, audit_column = st.columns(2)
+
+    if refresh_column.button("Actualiser les données", width="stretch"):
+        with st.spinner("Actualisation des données simulées..."):
+            succeeded = components["extractor"].extract_all()
+        if succeeded:
+            st.success("Données simulées actualisées.")
+        else:
+            st.error("L’actualisation des données simulées a échoué.")
+
+    if audit_column.button(
+        "Lancer un audit de sécurité",
+        type="primary",
+        width="stretch",
+    ):
+        try:
+            with st.spinner("Audit de sécurité en cours..."):
+                auditor = SecurityAuditor(
+                    llm=components["llm"],
+                    rag=components["rag"],
+                )
+                st.session_state.security_results = auditor.audit_full()
+            st.success("Audit terminé. Consultez la page Sécurité.")
+        except (ValueError, OSError, RuntimeError, ConnectionError) as error:
+            st.error(f"Échec de l’audit de sécurité : {error}")

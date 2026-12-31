@@ -138,9 +138,8 @@ flowchart LR
 
 | Component | Layer | Type | Responsibility |
 |---|---|---|---|
-| `src/dashboard.py` | Presentation | Streamlit entry point | Home page and multipage navigation |
-| `src/pages/1_Accueil.py` | Presentation | Streamlit page | Reads available performance summary metrics |
-| `src/pages/2_Securite.py` | Presentation | Streamlit page | Starts or loads a security report |
+| `src/Accueil.py` | Presentation | Streamlit entry point | Home page and multipage navigation |
+| `src/pages/2_Sécurité.py` | Presentation | Streamlit page | Starts or loads a security report |
 | `src/pages/3_Performance.py` | Presentation | Streamlit page | Displays export metrics and SQL suggestions |
 | `src/pages/4_Sauvegardes.py` | Presentation | Streamlit page | Collects RPO/RTO and shows backup or recovery guidance |
 | `src/pages/5_Assistant_IA.py` | Presentation | Streamlit page | Collects questions and displays answers with citations |
