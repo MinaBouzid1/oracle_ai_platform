@@ -16,11 +16,13 @@ Captured from the running Streamlit app using simulator data:
 
 | Home | Performance |
 |---|---|
-| ![Home dashboard with simulator metrics](images/current-home.png) | ![Performance page with simulator metrics](images/current-performance.png) |
+| ![Home dashboard with metrics from simulator exports](images/current-home.png) | ![Performance metrics calculated from simulator exports](images/current-performance.png) |
 
 | Security | Oracle assistant |
 |---|---|
-| ![Security audit page](images/current-security.png) | ![Oracle assistant page](images/current-assistant.png) |
+| ![Completed local-rules security audit on simulator exports](images/current-security.png) | ![Oracle assistant ready state, with no answer generated](images/current-assistant.png) |
+
+Screenshots were captured from the running app with simulator data. The assistant capture shows its ready state; no answer was generated.
 
 See the [five-minute demo scenario](docs/demo.md).
 

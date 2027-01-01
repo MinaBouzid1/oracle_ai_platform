@@ -61,10 +61,20 @@ if distribution:
     figure.update_layout(
         paper_bgcolor="#FFFFFF",
         plot_bgcolor="#FFFFFF",
-        font={"color": "#111827", "family": "sans-serif"},
+        font={"color": "#1F2937", "family": "sans-serif"},
     )
-    figure.update_xaxes(gridcolor="#E5E7EB", title_text="Durée (ms)")
-    figure.update_yaxes(gridcolor="#E5E7EB", title_text="Nombre de requêtes")
+    figure.update_xaxes(
+        gridcolor="#E5E7EB",
+        title_text="Durée (ms)",
+        tickfont={"color": "#374151"},
+        title_font={"color": "#1F2937"},
+    )
+    figure.update_yaxes(
+        gridcolor="#E5E7EB",
+        title_text="Nombre de requêtes",
+        tickfont={"color": "#374151"},
+        title_font={"color": "#1F2937"},
+    )
     st.plotly_chart(figure, width="stretch")
 elif "error" in metrics:
     st.info(
