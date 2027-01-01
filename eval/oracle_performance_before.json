@@ -1,0 +1,80 @@
+{
+  "phase": "before",
+  "captured_at": "2026-12-28T20:59:45.185505+00:00",
+  "host": "localhost",
+  "service": "XEPDB1",
+  "repeats": 5,
+  "index_ddl_executed": false,
+  "queries": [
+    {
+      "query_id": "Q1_RECENT_ORDERS_BY_STATUS",
+      "sql": "SELECT ORDER_STATUS, COUNT(*) AS ORDER_COUNT, SUM(TOTAL_AMOUNT) AS TOTAL FROM DEMO_DATA.ORDERS WHERE ORDER_DATE >= TRUNC(SYSDATE) - 30 GROUP BY ORDER_STATUS",
+      "explain_plan": "Plan hash value: 2183589723\n \n-------------------------------------\n| Id  | Operation          | Name   |\n-------------------------------------\n|   0 | SELECT STATEMENT   |        |\n|   1 |  HASH GROUP BY     |        |\n|*  2 |   TABLE ACCESS FULL| ORDERS |\n-------------------------------------\n \nPredicate Information (identified by operation id):\n---------------------------------------------------\n \n   2 - filter(\"ORDER_DATE\">=TRUNC(SYSDATE@!)-30)",
+      "durations_ms": [
+        25.257500004954636,
+        20.597700000507757,
+        16.477299999678507,
+        13.67230000323616,
+        13.287200010381639
+      ],
+      "median_duration_ms": 16.477299999678507,
+      "result_rows": 5
+    },
+    {
+      "query_id": "Q2_PENDING_ORDERS_BY_CUSTOMER",
+      "sql": "SELECT CUSTOMER_ID, COUNT(*) AS ORDER_COUNT, SUM(TOTAL_AMOUNT) AS TOTAL FROM DEMO_DATA.ORDERS WHERE ORDER_STATUS = 'PENDING' GROUP BY CUSTOMER_ID",
+      "explain_plan": "Plan hash value: 2183589723\n \n-------------------------------------\n| Id  | Operation          | Name   |\n-------------------------------------\n|   0 | SELECT STATEMENT   |        |\n|   1 |  HASH GROUP BY     |        |\n|*  2 |   TABLE ACCESS FULL| ORDERS |\n-------------------------------------\n \nPredicate Information (identified by operation id):\n---------------------------------------------------\n \n   2 - filter(\"ORDER_STATUS\"='PENDING')",
+      "durations_ms": [
+        39.16169999865815,
+        38.2093999942299,
+        39.47839999455027,
+        43.082300006062724,
+        47.959600007743575
+      ],
+      "median_duration_ms": 39.47839999455027,
+      "result_rows": 2000
+    },
+    {
+      "query_id": "Q3_NORTH_REGION_RECENT_SALES",
+      "sql": "SELECT CUSTOMERS.REGION, SUM(ORDERS.TOTAL_AMOUNT) AS TOTAL FROM DEMO_DATA.CUSTOMERS JOIN DEMO_DATA.ORDERS ON ORDERS.CUSTOMER_ID = CUSTOMERS.CUSTOMER_ID WHERE CUSTOMERS.REGION = 'NORTH' AND ORDERS.ORDER_DATE >= TRUNC(SYSDATE) - 180 GROUP BY CUSTOMERS.REGION",
+      "explain_plan": "Plan hash value: 1679423838\n \n------------------------------------------\n| Id  | Operation            | Name      |\n------------------------------------------\n|   0 | SELECT STATEMENT     |           |\n|   1 |  SORT GROUP BY NOSORT|           |\n|*  2 |   HASH JOIN          |           |\n|*  3 |    TABLE ACCESS FULL | CUSTOMERS |\n|*  4 |    TABLE ACCESS FULL | ORDERS    |\n------------------------------------------\n \nPredicate Information (identified by operation id):\n---------------------------------------------------\n \n   2 - access(\"ORDERS\".\"CUSTOMER_ID\"=\"CUSTOMERS\".\"CUSTOMER_ID\")\n   3 - filter(\"CUSTOMERS\".\"REGION\"='NORTH')\n   4 - filter(\"ORDERS\".\"ORDER_DATE\">=TRUNC(SYSDATE@!)-180)",
+      "durations_ms": [
+        41.839199999230914,
+        25.50649999466259,
+        16.845399994053878,
+        16.780399993876927,
+        16.705599991837516
+      ],
+      "median_duration_ms": 16.845399994053878,
+      "result_rows": 1
+    },
+    {
+      "query_id": "Q4_PRODUCT_ORDER_COUNTS",
+      "sql": "SELECT PRODUCT_ID, COUNT(*) AS ITEM_COUNT, SUM(QUANTITY) AS TOTAL_QUANTITY FROM DEMO_DATA.ORDER_ITEMS WHERE PRODUCT_ID = 42 GROUP BY PRODUCT_ID",
+      "explain_plan": "Plan hash value: 2266490918\n \n--------------------------------------------\n| Id  | Operation            | Name        |\n--------------------------------------------\n|   0 | SELECT STATEMENT     |             |\n|   1 |  SORT GROUP BY NOSORT|             |\n|*  2 |   TABLE ACCESS FULL  | ORDER_ITEMS |\n--------------------------------------------\n \nPredicate Information (identified by operation id):\n---------------------------------------------------\n \n   2 - filter(\"PRODUCT_ID\"=42)",
+      "durations_ms": [
+        19.34669999172911,
+        15.33229999768082,
+        14.445299995713867,
+        10.21950000722427,
+        10.386599999037571
+      ],
+      "median_duration_ms": 14.445299995713867,
+      "result_rows": 1
+    },
+    {
+      "query_id": "Q5_HIGH_VALUE_RECENT_ORDERS",
+      "sql": "SELECT CUSTOMER_ID, COUNT(*) AS ORDER_COUNT, SUM(TOTAL_AMOUNT) AS TOTAL FROM DEMO_DATA.ORDERS WHERE TOTAL_AMOUNT BETWEEN 1500 AND 2200 AND ORDER_DATE >= TRUNC(SYSDATE) - 365 GROUP BY CUSTOMER_ID",
+      "explain_plan": "Plan hash value: 2183589723\n \n-------------------------------------\n| Id  | Operation          | Name   |\n-------------------------------------\n|   0 | SELECT STATEMENT   |        |\n|   1 |  HASH GROUP BY     |        |\n|*  2 |   TABLE ACCESS FULL| ORDERS |\n-------------------------------------\n \nPredicate Information (identified by operation id):\n---------------------------------------------------\n \n   2 - filter(\"TOTAL_AMOUNT\">=1500 AND \"TOTAL_AMOUNT\"<=2200 AND \n              \"ORDER_DATE\">=TRUNC(SYSDATE@!)-365)",
+      "durations_ms": [
+        92.94679999584332,
+        73.14180000685155,
+        95.58419999666512,
+        81.96999999927357,
+        64.62179998925421
+      ],
+      "median_duration_ms": 81.96999999927357,
+      "result_rows": 5245
+    }
+  ]
+}

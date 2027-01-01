@@ -1,0 +1,30 @@
+{"id":"q01","question":"Quel principe faut-il appliquer pour attribuer des privilèges système à un compte applicatif Oracle ?","expected_document":"oracle_security_best_practices.txt"}
+{"id":"q02","question":"Pourquoi le profil DEFAULT est-il considéré comme un signal de risque pour les comptes Oracle ?","expected_document":"oracle_security_best_practices.txt"}
+{"id":"q03","question":"Quelles limites de tentatives de connexion et de durée de mot de passe sont recommandées dans un profil Oracle ?","expected_document":"oracle_password_policies.txt"}
+{"id":"q04","question":"Quelles mesures de sécurité réseau protègent les connexions Oracle et les sauvegardes ?","expected_document":"oracle_security_best_practices.txt"}
+{"id":"q05","question":"Comment éviter une injection SQL dans une requête qui utilise une valeur fournie par l'utilisateur ?","expected_document":"query_rewriting_patterns.txt"}
+{"id":"q06","question":"Quels motifs dans une requête ou un journal peuvent signaler une injection SQL de type OR 1=1 ?","expected_document":"anomaly_patterns.txt"}
+{"id":"q07","question":"À partir de combien d'échecs de connexion rapprochés un scénario de brute force devient-il suspect ?","expected_document":"anomaly_patterns.txt"}
+{"id":"q08","question":"Quels privilèges Oracle sont particulièrement dangereux lorsqu'ils sont accordés à un utilisateur non administrateur ?","expected_document":"anomaly_patterns.txt"}
+{"id":"q09","question":"Quels indices peuvent révéler une exfiltration de données depuis des tables sensibles ?","expected_document":"anomaly_patterns.txt"}
+{"id":"q10","question":"Dans quels cas un full table scan Oracle peut-il être acceptable ou préférable à un index ?","expected_document":"oracle_optimization_basics.txt"}
+{"id":"q11","question":"Pour quelles colonnes un index B-tree est-il généralement adapté ?","expected_document":"oracle_index_tuning.txt"}
+{"id":"q12","question":"Dans quels cas un index bitmap est-il utile et quelle limite présente-t-il en OLTP ?","expected_document":"oracle_index_tuning.txt"}
+{"id":"q13","question":"Comment accélérer une recherche Oracle qui applique UPPER à une colonne dans le WHERE ?","expected_document":"oracle_index_tuning.txt"}
+{"id":"q14","question":"Dans quel ordre faut-il placer les colonnes d'un index composite Oracle ?","expected_document":"oracle_index_tuning.txt"}
+{"id":"q15","question":"Pourquoi une fonction appliquée à une colonne indexée peut-elle empêcher l'utilisation de l'index ?","expected_document":"oracle_index_tuning.txt"}
+{"id":"q16","question":"Que peut indiquer un ratio BUFFER_GETS / ROWS_PROCESSED supérieur à 100 ?","expected_document":"oracle_index_tuning.txt"}
+{"id":"q17","question":"Quelle commande permet d'actualiser les statistiques d'une table Oracle utilisées par l'optimiseur ?","expected_document":"oracle_optimization_basics.txt"}
+{"id":"q18","question":"Quel type de jointure est souvent approprié pour de grandes tables et quelle ressource peut-il consommer ?","expected_document":"oracle_join_optimization.txt"}
+{"id":"q19","question":"Pourquoi éviter SELECT * dans une requête Oracle sur une grande table ?","expected_document":"oracle_optimization_basics.txt"}
+{"id":"q20","question":"Comment remplacer une sous-requête corrélée qui calcule une moyenne par département ?","expected_document":"query_rewriting_patterns.txt"}
+{"id":"q21","question":"Quelle fonctionnalité SQL permet de calculer le rang des employés au sein de chaque département ?","expected_document":"query_rewriting_patterns.txt"}
+{"id":"q22","question":"Quelle syntaxe Oracle moderne peut remplacer un filtre ROWNUM pour limiter les lignes retournées ?","expected_document":"query_rewriting_patterns.txt"}
+{"id":"q23","question":"Que signifie un RPO de quinze minutes pour la fréquence des sauvegardes d'archive logs ?","expected_document":"backup_strategies.txt"}
+{"id":"q24","question":"Quelle différence existe entre une sauvegarde RMAN incrémentale différentielle et cumulative de niveau 1 ?","expected_document":"backup_strategies.txt"}
+{"id":"q25","question":"Que représente la règle de sauvegarde 3-2-1 ?","expected_document":"backup_strategies.txt"}
+{"id":"q26","question":"Quelle commande RMAN de base sauvegarde la base de données avec les archive logs ?","expected_document":"backup_strategies.txt"}
+{"id":"q27","question":"Quelle commande RMAN vérifie en amont la disponibilité des sauvegardes avant une restauration ?","expected_document":"recovery_procedures.txt"}
+{"id":"q28","question":"Quelles sont les principales étapes RMAN pour restaurer une base après un crash complet ?","expected_document":"recovery_procedures.txt"}
+{"id":"q29","question":"Que risque-t-on de perdre lorsqu'on effectue une récupération PITR à une heure cible ?","expected_document":"recovery_procedures.txt"}
+{"id":"q30","question":"Comment récupérer une table Oracle supprimée si elle se trouve encore dans la corbeille ?","expected_document":"recovery_procedures.txt"}

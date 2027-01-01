@@ -1,5 +1,6 @@
 @echo off
 REM Script de lancement Windows
+cd /d "%~dp0"
 
 echo ========================================
 echo  Plateforme Oracle AI
@@ -18,16 +19,12 @@ REM Activer l'environnement
 echo Activation de l'environnement...
 call venv\Scripts\activate.bat
 
-REM Installer les dépendances
-echo Installation des dependances...
-pip install -q -r requirements.txt
-
-REM Vérifier .env
-if not exist ".env" (
-    echo Fichier .env non trouve
-    echo Copiez .env.example vers .env
-    pause
-    exit /b 1
+REM Installer les dépendances si nécessaire
+echo Verification des dependances...
+python -m pip show streamlit >nul 2>&1
+if errorlevel 1 (
+    echo Installation des dependances...
+    python -m pip install -r requirements.txt
 )
 
 REM Créer les répertoires
@@ -40,26 +37,19 @@ if not exist "data\documents\" mkdir data\documents
 REM Initialiser les données
 if not exist "data\oracle_exports\audit_logs.csv" (
     echo Initialisation des donnees...
-    cd src
-    python mock_oracle.py
-    python data_extractor.py
-    cd ..
+    python src\data_extractor.py --quick
 )
 
 REM Initialiser ChromaDB
 if not exist "data\chroma_db\chroma.sqlite3" (
     echo Initialisation ChromaDB...
-    cd src
-    python rag_setup.py
-    cd ..
+    python src\rag_setup.py
 )
 
 REM Générer logs synthétiques
 if not exist "data\synthetic_data\audit_logs_synthetic.csv" (
     echo Generation logs synthetiques...
-    cd src
-    python synthetic_logs_generator.py
-    cd ..
+    python src\synthetic_logs_generator.py
 )
 
 echo.
@@ -71,8 +61,7 @@ echo Appuyez sur Ctrl+C pour arreter
 echo.
 
 REM Lancer Streamlit
-cd src
-streamlit run dashboard.py --server.port=8501 --server.address=localhost
+streamlit run src\Accueil.py --server.port=8501 --server.address=localhost
 
 REM Désactiver l'environnement
 call deactivate

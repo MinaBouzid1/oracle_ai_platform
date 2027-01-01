@@ -2,6 +2,7 @@
 
 # Script de lancement de la Plateforme Oracle AI
 # Usage: ./run.sh
+cd "$(dirname "$0")"
 
 echo "🗄️  Plateforme Intelligente de Gestion Oracle avec IA"
 echo "======================================================"
@@ -20,14 +21,7 @@ source venv/bin/activate
 
 # Vérifier les dépendances
 echo "📦 Vérification des dépendances..."
-pip install -q -r requirements.txt
-
-# Vérifier la configuration
-if [ ! -f ".env" ]; then
-    echo "⚠️  Fichier .env non trouvé"
-    echo "💡 Copiez .env.example vers .env et configurez vos clés API"
-    exit 1
-fi
+python -m pip show streamlit >/dev/null 2>&1 || pip install -q -r requirements.txt
 
 # Créer les répertoires nécessaires
 echo "📁 Création des répertoires..."
@@ -38,26 +32,19 @@ mkdir -p data/oracle_exports/recovery_playbooks
 # Vérifier si les données sont initialisées
 if [ ! -f "data/oracle_exports/audit_logs.csv" ]; then
     echo "🔧 Initialisation des données..."
-    cd src
-    python mock_oracle.py
-    python data_extractor.py
-    cd ..
+    python src/data_extractor.py --quick
 fi
 
 # Vérifier si ChromaDB est initialisé
-if [ ! -d "data/chroma_db/chroma.sqlite3" ]; then
+if [ ! -f "data/chroma_db/chroma.sqlite3" ]; then
     echo "📚 Initialisation de la base de connaissances..."
-    cd src
-    python rag_setup.py
-    cd ..
+    python src/rag_setup.py
 fi
 
 # Vérifier si les logs synthétiques existent
 if [ ! -f "data/synthetic_data/audit_logs_synthetic.csv" ]; then
     echo "🧪 Génération des logs synthétiques..."
-    cd src
-    python synthetic_logs_generator.py
-    cd ..
+    python src/synthetic_logs_generator.py
 fi
 
 echo ""
@@ -70,8 +57,7 @@ echo "💡 Appuyez sur Ctrl+C pour arrêter"
 echo ""
 
 # Lancer Streamlit
-cd src
-streamlit run dashboard.py --server.port=8501 --server.address=localhost
+streamlit run src/Accueil.py --server.port=8501 --server.address=localhost
 
 # Désactiver l'environnement à la sortie
 deactivate

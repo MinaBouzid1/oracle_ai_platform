@@ -9,6 +9,7 @@ from datetime import datetime, timedelta
 import json
 from loguru import logger
 import sys
+from project_paths import SYNTHETIC_DATA_DIR, resolve_project_path
 
 logger.remove()
 logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <8}</level> | {message}")
@@ -247,9 +248,10 @@ class SyntheticLogsGenerator:
             'ANOMALY_TYPE': 'brute_force'
         }
     
-    def save_dataset(self, df: pd.DataFrame, output_dir='data/synthetic_data'):
+    def save_dataset(self, df: pd.DataFrame, output_dir=None):
         """Sauvegarde le dataset"""
         import os
+        output_dir = resolve_project_path(output_dir or SYNTHETIC_DATA_DIR)
         os.makedirs(output_dir, exist_ok=True)
         
         # CSV

@@ -9,6 +9,7 @@ from typing import Dict, List
 from loguru import logger
 import sys
 import os
+from project_paths import ORACLE_EXPORTS_DIR, resolve_project_path
 
 from llm_engine import LLMEngine
 from rag_setup import OracleRAGSystem
@@ -20,9 +21,9 @@ logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <
 class BackupRecommender:
     """Recommandateur de stratégies de sauvegarde Oracle"""
     
-    def __init__(self):
-        self.llm = LLMEngine()
-        self.rag = OracleRAGSystem()
+    def __init__(self, llm=None, rag=None):
+        self.llm = llm if llm is not None else LLMEngine()
+        self.rag = rag if rag is not None else OracleRAGSystem()
         self.recommendations = {}
         
         # Templates de stratégies pré-définies
@@ -346,8 +347,11 @@ RUN {{
         
         return schedule
     
-    def save_strategy(self, output_dir='data/oracle_exports/backup_strategies'):
+    def save_strategy(self, output_dir=None):
         """Sauvegarde la stratégie recommandée"""
+        output_dir = resolve_project_path(
+            output_dir or ORACLE_EXPORTS_DIR / 'backup_strategies'
+        )
         os.makedirs(output_dir, exist_ok=True)
         
         timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")

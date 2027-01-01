@@ -8,40 +8,48 @@ import pandas as pd
 from datetime import datetime
 from typing import Dict, List, Optional
 from loguru import logger
+from dotenv import load_dotenv
+import os
 import sys
 
 logger.remove()
 logger.add(sys.stdout, format="<green>{time:HH:mm:ss}</green> | <level>{level: <8}</level> | {message}")
+
+load_dotenv()
 
 
 class OracleConnector:
     """Connexion à Oracle Database réelle"""
     
     def __init__(self, 
-                 host: str = "localhost",
-                 port: int = 1521,
-                 service_name: str = "XEPDB1",
-                 user: str = "system",
-                 password: str = "oracle"):
+                 host: Optional[str] = None,
+                 port: Optional[int] = None,
+                 service_name: Optional[str] = None,
+                 user: Optional[str] = None,
+                 password: Optional[str] = None):
         """
         Initialise la connexion Oracle
         
         Args:
-            host: Adresse du serveur Oracle
-            port: Port Oracle (défaut 1521)
-            service_name: Nom du service (XEPDB1 pour XE, ORCLPDB1 pour EE)
-            user: Utilisateur Oracle
-            password: Mot de passe
+            host: Adresse du serveur Oracle (ORACLE_HOST)
+            port: Port Oracle (ORACLE_PORT)
+            service_name: Nom du service (ORACLE_SERVICE)
+            user: Utilisateur Oracle (ORACLE_USER)
+            password: Mot de passe Oracle (ORACLE_PASSWORD)
         """
-        self.host = host
-        self.port = port
-        self.service_name = service_name
-        self.user = user
-        self.password = password
+        self.host = host or os.getenv("ORACLE_HOST", "localhost")
+        self.port = port if port is not None else int(os.getenv("ORACLE_PORT", "1521"))
+        self.service_name = service_name or os.getenv("ORACLE_SERVICE", "XEPDB1")
+        self.user = user if user is not None else os.getenv("ORACLE_USER")
+        self.password = password if password is not None else os.getenv("ORACLE_PASSWORD")
         self.connection = None
         
     def connect(self) -> bool:
         """Établit la connexion à Oracle"""
+        if not self.user or not self.password:
+            logger.error("ORACLE_USER et ORACLE_PASSWORD doivent être définis pour se connecter à Oracle")
+            return False
+
         try:
             # Créer le DSN (Data Source Name)
             dsn = oracledb.makedsn(self.host, self.port, service_name=self.service_name)
@@ -223,6 +231,26 @@ class OracleConnector:
             'users': self.execute_query(users_query),
             'roles': self.execute_query(roles_query)
         }
+
+    def get_password_profiles(self) -> pd.DataFrame:
+        """Récupère les limites de mot de passe des profils réellement utilisés."""
+        query = """
+        SELECT
+            PROFILE,
+            RESOURCE_NAME,
+            LIMIT
+        FROM DBA_PROFILES
+        WHERE RESOURCE_TYPE = 'PASSWORD'
+        AND PROFILE IN (
+            SELECT DISTINCT PROFILE
+            FROM DBA_USERS
+            WHERE ORACLE_MAINTAINED = 'N'
+        )
+        ORDER BY PROFILE, RESOURCE_NAME
+        """
+
+        logger.info("📥 Récupération des limites de profils de mot de passe...")
+        return self.execute_query(query)
     
     def get_system_privileges(self) -> pd.DataFrame:
         """Récupère les privilèges système"""
@@ -318,13 +346,7 @@ if __name__ == "__main__":
     logger.info("=" * 60)
     
     # Créer le connecteur
-    oracle = OracleConnector(
-        host="localhost",
-        port=1521,
-        service_name="XEPDB1",
-        user="system",
-        password="oracle"
-    )
+    oracle = OracleConnector()
     
     # Se connecter
     if oracle.connect():

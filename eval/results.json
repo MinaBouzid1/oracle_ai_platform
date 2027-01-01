@@ -1,0 +1,33 @@
+{
+  "baseline": {
+    "model": "all-MiniLM-L6-v2",
+    "chunker": "paragraphes historiques, 1000 caractères",
+    "metrics": {
+      "hit_at_3": 0.7,
+      "hit_at_5": 0.8333333333333334,
+      "mrr": 0.5866464363523186
+    }
+  },
+  "candidates": [
+    {
+      "model": "sentence-transformers/paraphrase-multilingual-MiniLM-L12-v2",
+      "chunker": "titres/paragraphes avec chevauchement de 150 caractères",
+      "metrics": {
+        "hit_at_3": 0.7666666666666667,
+        "hit_at_5": 0.8333333333333334,
+        "mrr": 0.604021164021164
+      }
+    },
+    {
+      "model": "intfloat/multilingual-e5-small",
+      "chunker": "titres/paragraphes avec chevauchement de 150 caractères",
+      "metrics": {
+        "hit_at_3": 0.8,
+        "hit_at_5": 0.8,
+        "mrr": 0.7507816257816258
+      }
+    }
+  ],
+  "selected_candidate": "intfloat/multilingual-e5-small",
+  "question_count": 30
+}

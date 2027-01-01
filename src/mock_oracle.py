@@ -9,28 +9,29 @@ import random
 from datetime import datetime, timedelta
 import json
 import os
+from project_paths import ORACLE_EXPORTS_DIR, resolve_project_path
 
 class MockOracle:
     """Simule une connexion Oracle et génère des données test"""
     
     def __init__(self):
         self.connected = False
-        print("🔄 Initialisation du simulateur Oracle...")
+        print("Initialisation du simulateur Oracle...")
     
     def connect(self):
         """Simule une connexion à Oracle"""
         self.connected = True
-        print("✅ Connecté au simulateur Oracle")
+        print("Connecte au simulateur Oracle")
         return True
     
     def disconnect(self):
         """Simule la déconnexion"""
         self.connected = False
-        print("🔌 Déconnecté du simulateur Oracle")
+        print("Deconnecte du simulateur Oracle")
     
     def get_audit_logs(self, limit=100):
         """Génère des logs d'audit synthétiques"""
-        print(f"📊 Génération de {limit} logs d'audit...")
+        print(f"Generation de {limit} logs d'audit...")
         
         users = ['SCOTT', 'HR', 'ADMIN', 'APP_USER', 'DBA_JOHN', 'ANALYST']
         actions = ['SELECT', 'INSERT', 'UPDATE', 'DELETE', 'CREATE', 'DROP', 'ALTER']
@@ -158,6 +159,39 @@ class MockOracle:
                 })
         
         return pd.DataFrame(privs)
+
+    def get_password_profiles(self):
+        """Génère des limites de profils simulées pour les tests hors ligne."""
+        return pd.DataFrame(
+            [
+                {
+                    "PROFILE": profile,
+                    "RESOURCE_NAME": resource,
+                    "LIMIT": limit,
+                }
+                for profile, limits in {
+                    "DEFAULT": {
+                        "FAILED_LOGIN_ATTEMPTS": "10",
+                        "PASSWORD_LIFE_TIME": "UNLIMITED",
+                        "PASSWORD_LOCK_TIME": "1",
+                        "PASSWORD_REUSE_TIME": "UNLIMITED",
+                    },
+                    "APP_PROFILE": {
+                        "FAILED_LOGIN_ATTEMPTS": "5",
+                        "PASSWORD_LIFE_TIME": "90",
+                        "PASSWORD_LOCK_TIME": "1",
+                        "PASSWORD_REUSE_TIME": "365",
+                    },
+                    "ADMIN_PROFILE": {
+                        "FAILED_LOGIN_ATTEMPTS": "3",
+                        "PASSWORD_LIFE_TIME": "60",
+                        "PASSWORD_LOCK_TIME": "1",
+                        "PASSWORD_REUSE_TIME": "365",
+                    },
+                }.items()
+                for resource, limit in limits.items()
+            ]
+        )
     
     def get_tablespace_usage(self):
         """Génère l'utilisation des tablespaces"""
@@ -248,8 +282,9 @@ class MockOracle:
             action=random.choice(['LOGIN', 'LOGOUT', 'UPDATE', 'DELETE'])
         )
     
-    def export_to_csv(self, output_dir='data/oracle_exports'):
+    def export_to_csv(self, output_dir=None):
         """Export toutes les données en CSV"""
+        output_dir = resolve_project_path(output_dir or ORACLE_EXPORTS_DIR)
         os.makedirs(output_dir, exist_ok=True)
         
         print(f"\n📁 Export des données vers {output_dir}/")

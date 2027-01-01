@@ -12,6 +12,12 @@ import sys
 from pathlib import Path
 import json
 from datetime import datetime
+from project_paths import ORACLE_EXPORTS_DIR
+
+if hasattr(sys.stdout, "reconfigure"):
+    sys.stdout.reconfigure(encoding="utf-8", errors="replace")
+if hasattr(sys.stderr, "reconfigure"):
+    sys.stderr.reconfigure(encoding="utf-8", errors="replace")
 
 # Import du connecteur Oracle
 try:
@@ -30,14 +36,19 @@ load_dotenv()
 class OracleDataExtractor:
     """Extraction de données depuis Oracle Database ou simulateur"""
     
-    def __init__(self, use_mock: bool = None, force_mode: str = None):
+    def __init__(
+        self,
+        use_mock: bool = None,
+        force_mode: str = None,
+        export_dir: Path = None,
+    ):
         """
         Args:
             use_mock: Si True, utilise le simulateur, sinon Oracle réel
                       Si None, détection automatique
             force_mode: 'oracle' ou 'mock' pour forcer le mode
         """
-        self.export_dir = Path("data/oracle_exports")
+        self.export_dir = Path(export_dir) if export_dir else ORACLE_EXPORTS_DIR
         self.export_dir.mkdir(parents=True, exist_ok=True)
         
         # Déterminer le mode
@@ -107,13 +118,7 @@ class OracleDataExtractor:
                 logger.info("💡 Basculer en mode mock avec: extractor = OracleDataExtractor(use_mock=True)")
                 raise ImportError("Oracle connector non disponible")
             
-            return OracleConnector(
-                host=os.getenv("ORACLE_HOST", "localhost"),
-                port=int(os.getenv("ORACLE_PORT", 1521)),
-                service_name=os.getenv("ORACLE_SERVICE", "XEPDB1"),
-                user=os.getenv("ORACLE_USER", "system"),
-                password=os.getenv("ORACLE_PASSWORD", "oracle")
-            )
+            return OracleConnector()
     
     def extract_all(self) -> bool:
         """
@@ -245,7 +250,26 @@ class OracleDataExtractor:
             
             # 8. Fichier de configuration de sécurité (pour Module 4)
             logger.info("📥 Génération de la configuration de sécurité...")
-            security_config = self._generate_security_config()
+            if self.use_mock:
+                security_config = self._generate_security_config()
+            else:
+                required_user_columns = {
+                    "USERNAME",
+                    "ACCOUNT_STATUS",
+                    "PROFILE",
+                    "CREATED",
+                }
+                missing_user_columns = required_user_columns - set(
+                    users_data["users"].columns
+                )
+                if missing_user_columns:
+                    raise ValueError(
+                        "Export utilisateurs Oracle incomplet : colonnes absentes "
+                        + ", ".join(sorted(missing_user_columns))
+                    )
+                security_config = users_data["users"][
+                    ["USERNAME", "ACCOUNT_STATUS", "PROFILE", "CREATED"]
+                ].copy()
             security_path = self.export_dir / "security_config_users.csv"
             security_config.to_csv(security_path, index=False)
             logger.success(f"✅ Configuration sécurité : {len(security_config)} lignes → {security_path}")
@@ -258,13 +282,28 @@ class OracleDataExtractor:
             
             # 9. Fichier de privilèges de sécurité
             logger.info("📥 Génération des privilèges de sécurité...")
-            security_privs = self._generate_security_privileges()
+            security_privs = (
+                self._generate_security_privileges()
+                if self.use_mock
+                else sys_privs.copy()
+            )
             security_privs_path = self.export_dir / "security_config_privileges.csv"
             security_privs.to_csv(security_privs_path, index=False)
             logger.success(f"✅ Privilèges sécurité : {len(security_privs)} lignes → {security_privs_path}")
             files_extracted.append(security_privs_path)
+
+            # 10. Limites réelles des profils de mot de passe
+            logger.info("📥 Récupération des profils de mot de passe...")
+            password_profiles = self.oracle.get_password_profiles()
+            profiles_path = self.export_dir / "security_config_profiles.csv"
+            password_profiles.to_csv(profiles_path, index=False)
+            logger.success(
+                f"✅ Limites de profils : {len(password_profiles)} lignes "
+                f"→ {profiles_path}"
+            )
+            files_extracted.append(profiles_path)
             
-            # 10. Créer un fichier de métadonnées
+            # 11. Créer un fichier de métadonnées
             metadata = {
                 'extraction_mode': 'mock' if self.use_mock else 'oracle',
                 'timestamp': datetime.now().isoformat(),
@@ -273,7 +312,7 @@ class OracleDataExtractor:
                     len(audit_logs), len(sql_stats), len(slow_queries),
                     len(users_data['users']), len(users_data['roles']),
                     len(sys_privs), len(tablespaces), len(security_config),
-                    len(security_privs)
+                    len(security_privs), len(password_profiles)
                 ]),
                 'files': {f.name: os.path.getsize(f) for f in files_extracted}
             }
@@ -295,6 +334,7 @@ class OracleDataExtractor:
             logger.info(f"   - Tablespaces: {len(tablespaces)}")
             logger.info(f"   - Config sécurité: {len(security_config)}")
             logger.info(f"   - Privilèges sécurité: {len(security_privs)}")
+            logger.info(f"   - Limites profils: {len(password_profiles)}")
             
             if 'total_size_gb' in db_size:
                 logger.info(f"   - Taille DB: {db_size['total_size_gb']:.2f} GB")
@@ -434,9 +474,11 @@ def main():
     
     if args.quick:
         # Mode rapide: extraire directement sans menu
-        extractor = OracleDataExtractor()
-        if args.mode != 'auto':
-            extractor = OracleDataExtractor(force_mode=args.mode)
+        extractor = (
+            OracleDataExtractor()
+            if args.mode == 'auto'
+            else OracleDataExtractor(force_mode=args.mode)
+        )
         
         extractor.extract_all()
         
