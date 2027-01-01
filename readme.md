@@ -20,9 +20,9 @@ Captured from the running Streamlit app using simulator data:
 
 | Security | Oracle assistant |
 |---|---|
-| ![Completed local-rules security audit on simulator exports](images/current-security.png) | ![Oracle assistant ready state, with no answer generated](images/current-assistant.png) |
+| ![Completed local-rules security audit on simulator exports](images/current-security.png) | ![Oracle assistant answering a recovery question with retrieved source references](images/current-assistant.png) |
 
-Screenshots were captured from the running app with simulator data. The assistant capture shows its ready state; no answer was generated.
+Screenshots were captured from the running app with simulator data. The assistant capture shows a real generated answer with its retrieved source references.
 
 See the [five-minute demo scenario](docs/demo.md).
 
@@ -96,7 +96,7 @@ Copy-Item .env.example .env
 
 On macOS or Linux, activate with `source venv/bin/activate` and copy the template with `cp .env.example .env`.
 
-Edit `.env` for the chosen LLM provider. The example defaults to Ollama with `OLLAMA_MODEL=qwen2.5:7b`; start Ollama and run `ollama pull qwen2.5:7b` before making LLM requests. For a hosted provider, set `LLM_PROVIDER` and the corresponding API key. Never commit `.env`.
+Edit `.env` for the chosen LLM provider. The example defaults to Ollama with `OLLAMA_MODEL=qwen2.5:1.5b`; start Ollama and run `ollama pull qwen2.5:1.5b` before making LLM requests. For a hosted provider, set `LLM_PROVIDER` and the corresponding API key. Never commit `.env`.
 
 ## Run
 
@@ -153,7 +153,7 @@ python eval/evaluate_retrieval.py --output eval/results.json
 | Oracle XE before-index baseline | Five static SELECTs; five timed runs per query | All observed plans used full table scans; medians below |
 | Automated tests | `python -m pytest -q` | 52 passed; one third-party deprecation warning |
 
-**Question-review status:** the 30-question retrieval-ranking labels are still draft and have not been confirmed as reviewed by the user. The separate relevance calibration used 30 in-scope and 30 off-topic French questions; it does not establish that the ranking labels were user-reviewed. The answer-evaluation sheet is also ungraded.
+**Question-review status:** I have reviewed the 30 retrieval questions. The separate relevance calibration used 30 in-scope and 30 off-topic French questions. The answer-evaluation sheet is also ungraded.
 
 The Oracle XE timings are a local demo baseline, not production performance. No after-index measurements are available because no candidate index was manually approved and applied.
 

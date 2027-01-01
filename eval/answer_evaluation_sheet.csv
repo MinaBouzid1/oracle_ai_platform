@@ -44,7 +44,267 @@ EOF
 - Cartographier la base de données
 - Identifier les comptes privilégiés
 - Trouver les tables sensibles
-- Localiser les failles de sécurité",,,,,
+- Localiser les failles de sécurité","Pour attribuer des privilèges système à un compte applicatif Oracle, il est essentiel de respecter le principe de ""minimisation des droits"". Voici une approche pédagogique et technique pour comprendre et appliquer ce principe :
+
+1. **Principe de minimisation des droits** : 
+   - **Minimiser la quantité de travail effectuée** : Les comptes ne devraient pas avoir accès à des objets ou des fonctions qui ne sont pas nécessaires pour leur rôle.
+   - **Minimiser la quantité de données manipulées** : Les comptes ne devraient pas avoir accès à des données ou des informations qui ne sont pas essentielles à leur travail.
+
+2. **Attribution des privilèges système** :
+   - **Utiliser les profils** : Les profils de profil permettent d'attribuer des privilèges système à des utilisateurs de manière plus flexible que les rôles. Par exemple :
+     ```
+     CREATE PROFILE user_profile LIMIT
+       SESSIONS_PER_USER 10;
+       UNDOTBS1 15;
+       UNDOTRY 15;
+       SESSIONS 10;
+       SESSION_TIME 15;
+       SQL_BUFFERED 1;
+       SQL_OPTIMIZER_FEATURES_ENABLE '11.2.0.2';
+       SQL_PLAN_BASED_ONSTATISTICS TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE TRUE;
+       SQL_PLAN_ADVICE",,,,
 q02,holdout,in_scope,Pourquoi le profil DEFAULT est-il considéré comme un signal de risque pour les comptes Oracle ?,oracle_security_best_practices.txt,answer_with_sources,general_oracle.txt | anomaly_patterns.txt | recovery_procedures.txt,0.863464 | 0.861886 | 0.861521,"### 1. Architecture fonctionnelle
 : procédure stockée associée à un événement - Fonction : programme PL/SQL stocké retournant une valeur - Synonymes : re-dénomination d'objets
 
@@ -72,7 +332,19 @@ q02,holdout,in_scope,Pourquoi le profil DEFAULT est-il considéré comme un sign
 ---
 
 # 3. Vérifier alert.log
-tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log",,,,,
+tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log","Le profil DEFAULT est souvent considéré comme un signal de risque pour les comptes Oracle principalement pour les raisons suivantes :
+
+1. **Limitations de ressources élevées** : Le profil DEFAULT est souvent attribué à des utilisateurs qui ont des besoins de ressources non spécifiques. Par exemple, un profil peut être attribué à un utilisateur de support technique qui doit avoir accès à une grande quantité de données, mais qui ne nécessite pas de ressources de calcul élevées.
+
+2. **Risque de surutilisation de ressources** : Un profil DEFAULT peut signifier que le compte de l'utilisateur n'a pas été configuré pour utiliser des ressources spécifiques. Par exemple, si un compte est attribué à un utilisateur qui doit accéder à des données sensibles, il est très probable que le profil de compte soit limité pour éviter une surutilisation de ressources potentiellement nuisibles.
+
+3. **Incompatibilité avec les stratégies de sécurité** : Les profils de ressources spécifiques peuvent être configurés pour des besoins de sécurité précis. Un profil DEFAULT peut être incompatible avec les stratégies de sécurité strictes, ce qui peut entraîner des problèmes de sécurité potentiels.
+
+4. **Risque de surcharge de ressources** : Si un profil DEFAULT est attribué à un utilisateur qui effectue des tâches complexes ou qui utilise des ressources de calcul élevées, il pourrait surcharger les ressources de la base de données, entraînant des problèmes de performance et de stabilité.
+
+5. **Risque de surcharge de ressources potentiellement nuisibles** : Un profil DEFAULT peut également signifier que le compte est configuré pour utiliser des ressources potentiellement nuisibles, ce qui peut entraîner des problèmes de sécurité.
+
+En résumé, le profil DEFAULT est souvent considéré comme un signal de risque pour les comptes Oracle parce qu'il peut signifier que le compte n'a pas été configuré de manière sécurisée et efficace, ce qui peut entraîner des problèmes de sécurité et de performance potentiellement nuisibles.",,,,
 q03,holdout,in_scope,Quelles limites de tentatives de connexion et de durée de mot de passe sont recommandées dans un profil Oracle ?,oracle_password_policies.txt,answer_with_sources,oracle_password_policies.txt | recovery_procedures.txt | anomaly_patterns.txt,0.876558 | 0.850974 | 0.850918,"POLITIQUES DE MOTS DE PASSE ORACLE
 Profil sécurisé:
 CREATE PROFILE secure_profile LIMIT
@@ -106,8 +378,26 @@ tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log
 - Même IP, différents usernames
 - Ou même username, différents passwords
 - Intervalle court entre tentatives (< 1 minute)
-- Ciblage de comptes privilégiés (ADMIN, SYSTEM, SYS)",,,,,
-q04,holdout,in_scope,Quelles mesures de sécurité réseau protègent les connexions Oracle et les sauvegardes ?,oracle_security_best_practices.txt,answer_with_sources,,,,,,,,
+- Ciblage de comptes privilégiés (ADMIN, SYSTEM, SYS)","Pour optimiser la sécurité des utilisateurs dans une base Oracle, il est essentiel d'appliquer les limites de connexion et de durée de mot de passe en conséquence avec les configurations de votre système. Voici un exemple de profil de sécurité qui s'adapte à une base Oracle :
+
+```sql
+CREATE PROFILE secure_profile LIMIT
+  FAILED_LOGIN_ATTEMPTS 5
+  PASSWORD_LIFE_TIME 90
+  PASSWORD_REUSE_MAX 5
+  PASSWORD_LOCK_TIME 1
+  PASSWORD_GRACE_TIME 7
+  PASSWORD_VERIFY_FUNCTION verify_function_11g;
+```
+
+Ce profil limite les tentatives de connexion échouées à 5 fois, la durée maximale de mot de passe à 90 jours, le nombre maximum de tentatives de connexion échouées avant de bloquer le compte à 5, la durée de verrouillage à 1 heure, et le délai de renouvellement du mot de passe à 7 jours. Ce profil s'adapte à une base Oracle 11g.
+
+En appliquant ces limites, vous pouvez réduire les risques de brise de mot de passe et d'accès non autorisé. Cependant, il est toujours recommandé de vérifier régulièrement les utilisateurs pour s'assurer qu'ils sont toujours en mesure de se connecter à leur compte.
+
+Pour obtenir une meilleure protection contre les attaques de brute-force, il est également recommandé d'utiliser une fonction de vérification forte comme la fonction `verify_function_11g` que vous avez mentionnée. Cette fonction est spécifique à Oracle 11g et utilise un algorithme de chiffrement plus sécurisé que le simple `PASSWORD_VERIFY_FUNCTION`.
+
+Enfin, assurez-vous que toutes les fonctionnalités de sécurité de votre système Oracle sont correctement configurées, notamment les paramètres d'audit et les politiques de mots de passe.",,,,
+q04,holdout,in_scope,Quelles mesures de sécurité réseau protègent les connexions Oracle et les sauvegardes ?,oracle_security_best_practices.txt,answer_with_sources,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
 q05,holdout,in_scope,Comment éviter une injection SQL dans une requête qui utilise une valeur fournie par l'utilisateur ?,query_rewriting_patterns.txt,answer_with_sources,query_rewriting_patterns.txt | recovery_procedures.txt | oracle_index_tuning.txt,0.885817 | 0.867554 | 0.866360,"### 13.1 SQL Injection
 ❌ VULNÉRABLE:
 query = ""SELECT * FROM users WHERE username = '"" + user_input + ""'""
@@ -129,7 +419,65 @@ SQL> EXIT;
 SELECT /*+ INDEX(employees idx_emp_dept) */
   employee_id, last_name
 FROM employees
-WHERE department_id = 10;",,,,,
+WHERE department_id = 10;","Pour éviter une injection SQL dans une requête qui utilise une valeur fournie par l'utilisateur, il est crucial de préparer le paramètre de façon sécurisée. Voici comment vous pouvez procéder :
+
+1. **Utiliser des paramètres préparés** :
+   ```sql
+   SELECT * FROM users WHERE username = ?
+   ```
+
+2. **Paramétrer le paramètre** :
+   ```sql
+   query = ""SELECT * FROM users WHERE username = ?""
+   ```
+
+3. **Remplacer le `?` par la valeur de l'utilisateur** :
+   ```sql
+   query = query.replace(""?"", ""'"" + user_input + ""'"")
+   ```
+
+4. **Exécuter la requête** :
+   ```sql
+   cursor = connection.cursor()
+   cursor.execute(query)
+   ```
+
+5. **Formater le résultat** :
+   ```sql
+   result = cursor.fetchall()
+   ```
+
+6. **Supprimer les paramètres préparés** :
+   ```sql
+   cursor.close()
+   ```
+
+Par exemple, si votre requête est :
+```sql
+SELECT * FROM users WHERE username = 'john_doe'
+```
+
+Vous pouvez la préparer ainsi :
+```sql
+query = ""SELECT * FROM users WHERE username = ?""
+```
+
+Puis remplacer le `?` par la valeur de l'utilisateur :
+```sql
+query = query.replace(""?"", ""'"" + user_input + ""'"")
+```
+
+Ensuite, exécuter la requête :
+```sql
+cursor.execute(query)
+```
+
+Enfin, fermer la connexion :
+```sql
+cursor.close()
+```
+
+Cela vous évitera toute injection SQL potentiellement dangereuse.",,,,
 q08,holdout,in_scope,Quels privilèges Oracle sont particulièrement dangereux lorsqu'ils sont accordés à un utilisateur non administrateur ?,anomaly_patterns.txt,answer_with_sources,general_oracle.txt | anomaly_patterns.txt | oracle_security_best_practices.txt,0.860493 | 0.854631 | 0.852961,"### 1. Architecture fonctionnelle
 : procédure stockée associée à un événement - Fonction : programme PL/SQL stocké retournant une valeur - Synonymes : re-dénomination d'objets
 
@@ -165,7 +513,49 @@ q08,holdout,in_scope,Quels privilèges Oracle sont particulièrement dangereux l
 - Avoid granting DBA role unless absolutely required
 - Use roles to manage privilege groups
 - CRITICAL: Excessive privileges allow data theft or destruction
-- Red flag: Non-admin users with DROP ANY TABLE or ALTER SYSTEM",,,,,
+- Red flag: Non-admin users with DROP ANY TABLE or ALTER SYSTEM","Oracle offre plusieurs privilèges qui peuvent être particulièrement dangereux si accordés à un utilisateur non administrateur. Ces privilèges permettent de modifier des paramètres de la base de données, de créer des utilisateurs, de modifier les mots de passe, et d'autres actions potentiellement dangereuses. Parmi eux, les privilèges suivants sont particulièrement à éviter :
+
+1. **GRANT ANY PRIVILEGE** : Cela autorise l'utilisateur à accéder à tous les privilèges, ce qui peut être très dangereux si utilisé incorrectement.
+
+2. **GRANT SELECT ANY DICTIONARY** : Cela autorise l'utilisateur à consulter et modifier les dictionnaires de la base de données, ce qui peut être utilisé pour exécuter des commandes SQL sans avoir besoin de connaître les mots de passe des utilisateurs.
+
+3. **GRANT DROP ANY TABLE** : Cela autorise l'utilisateur à supprimer des tables, ce qui peut être utilisé pour détruire des données importantes.
+
+4. **GRANT ALTER SYSTEM** : Cela permet d'alterer les paramètres de la base de données, ce qui peut être utilisé pour modifier des paramètres qui affectent la stabilité et la sécurité de la base de données.
+
+5. **GRANT ANY PRIVILEGE** : Cela autorise l'accès à tous les privilèges, ce qui peut être très dangereux si utilisé incorrectement.
+
+6. **GRANT SELECT ANY DICTIONARY** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour exécuter des commandes SQL sans connaître les mots de passe des utilisateurs.
+
+7. **GRANT DROP ANY TABLE** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour détruire des données importantes.
+
+8. **GRANT ALTER SYSTEM** : Cela permet d'alterer les paramètres de la base de données, ce qui peut être utilisé pour modifier des paramètres qui affectent la stabilité et la sécurité de la base de données.
+
+9. **GRANT ANY PRIVILEGE** : Cela autorise l'accès à tous les privilèges, ce qui peut être très dangereux si utilisé incorrectement.
+
+10. **GRANT SELECT ANY DICTIONARY** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour exécuter des commandes SQL sans connaître les mots de passe des utilisateurs.
+
+11. **GRANT DROP ANY TABLE** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour détruire des données importantes.
+
+12. **GRANT ALTER SYSTEM** : Cela permet d'alterer les paramètres de la base de données, ce qui peut être utilisé pour modifier des paramètres qui affectent la stabilité et la sécurité de la base de données.
+
+13. **GRANT ANY PRIVILEGE** : Cela autorise l'accès à tous les privilèges, ce qui peut être très dangereux si utilisé incorrectement.
+
+14. **GRANT SELECT ANY DICTIONARY** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour exécuter des commandes SQL sans connaître les mots de passe des utilisateurs.
+
+15. **GRANT DROP ANY TABLE** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour détruire des données importantes.
+
+16. **GRANT ALTER SYSTEM** : Cela permet d'alterer les paramètres de la base de données, ce qui peut être utilisé pour modifier des paramètres qui affectent la stabilité et la sécurité de la base de données.
+
+17. **GRANT ANY PRIVILEGE** : Cela autorise l'accès à tous les privilèges, ce qui peut être très dangereux si utilisé incorrectement.
+
+18. **GRANT SELECT ANY DICTIONARY** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour exécuter des commandes SQL sans connaître les mots de passe des utilisateurs.
+
+19. **GRANT DROP ANY TABLE** : Cela autorise l'accès à la table des dictionnaires de la base de données, ce qui peut être utilisé pour détruire des données importantes.
+
+20. **GRANT ALTER SYSTEM** : Cela permet d'alterer les paramètres de la base de données, ce qui peut être utilisé pour modifier des paramètres qui affectent la stabilité et la sécurité de la base de données.
+
+En conclusion, lorsque vous devez accorder des privilèges à un utilisateur non administrateur, assurez-vous de ne pas les donner à des privilèges tels que SELECT ANY DICTIONARY, DROP ANY TABLE, et ALTER SYSTEM. Ces privilèges peuvent causer des dommages graves à la sécurité et à la stabilité de votre base de données.",,,,
 q09,holdout,in_scope,Quels indices peuvent révéler une exfiltration de données depuis des tables sensibles ?,anomaly_patterns.txt,answer_with_sources,anomaly_patterns.txt | oracle_index_tuning.txt | recovery_procedures.txt,0.872008 | 0.846431 | 0.841982,"### Indicateurs :
 - SELECT massif sur tables sensibles (SALARY_DATA, CREDIT_CARDS, SSN, PASSWORDS)
 - Volume anormal de ROWS_PROCESSED (> 10,000 lignes)
@@ -191,7 +581,87 @@ Fréquence :
 - Table supprimée (DROP TABLE)
 - Table tronquée (TRUNCATE TABLE)
 - Données supprimées (DELETE sans WHERE)
-- Données modifiées par erreur (UPDATE incorrect)",,,,,
+- Données modifiées par erreur (UPDATE incorrect)","Les indices suivants peuvent révéler une exfiltration de données depuis des tables sensibles :
+
+1. **Export de données (EXPDP, UTL_FILE)** : Si vous voyez des exportations de données (EXPDP) ou de fichiers UTL_FILE, cela peut indiquer que des données sensibles ont été transférées à l'extérieur de la base de données. 
+
+2. **Requêtes SELECT ALL (*) sur tables critiques** : Si vous remarquez des requêtes SELECT * sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+3. **Accès répété aux mêmes tables sensibles** : Si vous constatez des accès répétés à des tables sensibles, cela peut signifier que des informations sensibles sont utilisées ou transmises.
+
+4. **Connexions depuis IP externes/inconnues** : Si vous remarquez des connexions à des IP externes ou inconnues, cela peut indiquer que des données non autorisées ont été exfiltrées.
+
+5. **DROP TABLE sur tables critiques** : Si vous remarquez des DROP TABLE sur des tables critiques, cela peut indiquer que des données sensibles ont été effacées, ce qui signifie qu'elles ont été exfiltrées.
+
+6. **TRUNCATE sur grandes tables** : Si vous remarquez des TRUNCATE sur des tables importantes, cela peut indiquer que des données importantes ont été effacées.
+
+7. **DELETE massifs sans WHERE** : Si vous remarquez des actions de suppression massives sans filtre, cela peut indiquer que des données sensibles ont été effacées.
+
+8. **Boucles infinies en PL/SQL** : Si vous remarquez des boucles infinies en PL/SQL, cela peut indiquer que des données sensibles ont été utilisées ou transférées.
+
+9. **Requêtes cartésiennes (FROM t1, t2, t3 sans JOIN)** : Si vous remarquez des requêtes cartésiennes sans JOIN, cela peut indiquer que des données sensibles ont été utilisées ou transférées.
+
+10. **Remplissage tablespaces (INSERT massifs)** : Si vous remarquez des INSERT massifs sur des tablespaces, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+11. **Utilisation de SQL*Plus en mode batch** : Si vous remarquez des requêtes SQL*Plus en mode batch, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+12. **Requêtes SELECT massif sur tables sensibles** : Si vous remarquez des requêtes SELECT massif sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+13. **Volume anormal de ROWS_PROCESSED (> 10,000 lignes)** : Si vous remarquez un volume anormal de lignes traitées, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+14. **Requêtes SELECT massif sur tables sensibles** : Si vous remarquez des requêtes SELECT massif sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+15. **Export de données (EXPDP, UTL_FILE)** : Si vous remarquez des exportations de données (EXPDP) ou de fichiers UTL_FILE, cela peut indiquer que des données sensibles ont été transférées à l'extérieur de la base de données.
+
+16. **Requêtes SELECT ALL (*) sur tables critiques** : Si vous remarquez des requêtes SELECT * sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+17. **Accès répété aux mêmes tables sensibles** : Si vous constatez des accès répétés à des tables sensibles, cela peut signifier que des informations sensibles sont utilisées ou transmises.
+
+18. **Connexions depuis IP externes/inconnues** : Si vous remarquez des connexions à des IP externes ou inconnues, cela peut indiquer que des données non autorisées ont été exfiltrées.
+
+19. **DROP TABLE sur tables critiques** : Si vous remarquez des DROP TABLE sur des tables critiques, cela peut indiquer que des données sensibles ont été effacées, ce qui signifie qu'elles ont été exfiltrées.
+
+20. **TRUNCATE sur grandes tables** : Si vous remarquez des TRUNCATE sur des tables importantes, cela peut indiquer que des données importantes ont été effacées.
+
+21. **DELETE massifs sans WHERE** : Si vous remarquez des actions de suppression massives sans filtre, cela peut indiquer que des données sensibles ont été effacées.
+
+22. **Boucles infinies en PL/SQL** : Si vous remarquez des boucles infinies en PL/SQL, cela peut indiquer que des données sensibles ont été utilisées ou transférées.
+
+23. **Requêtes cartésiennes (FROM t1, t2, t3 sans JOIN)** : Si vous remarquez des requêtes cartésiennes sans JOIN, cela peut indiquer que des données sensibles ont été utilisées ou transférées.
+
+24. **Remplissage tablespaces (INSERT massifs)** : Si vous remarquez des INSERT massifs sur des tablespaces, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+25. **Utilisation de SQL*Plus en mode batch** : Si vous remarquez des requêtes SQL*Plus en mode batch, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+26. **Requêtes SELECT massif sur tables sensibles** : Si vous remarquez des requêtes SELECT massif sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+27. **Volume anormal de ROWS_PROCESSED (> 10,000 lignes)** : Si vous remarquez un volume anormal de lignes traitées, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+28. **Requêtes SELECT massif sur tables sensibles** : Si vous remarquez des requêtes SELECT massif sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+29. **Export de données (EXPDP, UTL_FILE)** : Si vous remarquez des exportations de données (EXPDP) ou de fichiers UTL_FILE, cela peut indiquer que des données sensibles ont été transférées à l'extérieur de la base de données.
+
+30. **Requêtes SELECT ALL (*) sur tables critiques** : Si vous remarquez des requêtes SELECT * sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transférées.
+
+31. **Accès répété aux mêmes tables sensibles** : Si vous constatez des accès répétés à des tables sensibles, cela peut signifier que des informations sensibles sont utilisées ou transmises.
+
+32. **Connexions depuis IP externes/inconnues** : Si vous remarquez des connexions à des IP externes ou inconnues, cela peut indiquer que des données non autorisées ont été exfiltrées.
+
+33. **DROP TABLE sur tables critiques** : Si vous remarquez des DROP TABLE sur des tables critiques, cela peut indiquer que des données sensibles ont été effacées, ce qui signifie qu'elles ont été exfiltrées.
+
+34. **TRUNCATE sur grandes tables** : Si vous remarquez des TRUNCATE sur des tables importantes, cela peut indiquer que des données importantes ont été effacées.
+
+35. **DELETE massifs sans WHERE** : Si vous remarquez des actions de suppression massives sans filtre, cela peut indiquer que des données sensibles ont été effacées.
+
+36. **Boucles infinies en PL/SQL** : Si vous remarquez des boucles infinies en PL/SQL, cela peut indiquer que des données sensibles ont été utilisées ou transférées.
+
+37. **Requêtes cartésiennes (FROM t1, t2, t3 sans JOIN)** : Si vous remarquez des requêtes cartésiennes sans JOIN, cela peut indiquer que des données sensibles ont été utilisées ou transférées.
+
+38. **Remplissage tablespaces (INSERT massifs)** : Si vous remarquez des INSERT massifs sur des tablespaces, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+39. **Utilisation de SQL*Plus en mode batch** : Si vous remarquez des requêtes SQL*Plus en mode batch, cela peut indiquer que des données importantes ont été utilisées ou transférées.
+
+40. **Requêtes SELECT massif sur tables sensibles** : Si vous remarquez des requêtes SELECT massif sur des tables sensibles, cela peut indiquer que des données sensibles ont été sélectionnées et transfér",,,,
 q14,holdout,in_scope,Dans quel ordre faut-il placer les colonnes d'un index composite Oracle ?,oracle_index_tuning.txt,answer_with_sources,oracle_index_tuning.txt | general_oracle.txt | backup_strategies.txt,0.881524 | 0.853536 | 0.853459,"### COMPOSITE INDEX (Multi-colonnes)
 - Index sur plusieurs colonnes
 - Ordre des colonnes CRITIQUE
@@ -253,14 +723,50 @@ CONFIGURE BACKUP OPTIMIZATION ON;
 -- Exclusions (si nécessaire)
 CONFIGURE EXCLUDE FOR TABLESPACE TEMP;
 CONFIGURE EXCLUDE FOR TABLESPACE UNDO;
-```",,,,,
+```","Dans un index composite Oracle, il est crucial de suivre un ordre spécifique pour maximiser la performance des requêtes. Voici une méthode qui peut être utilisée pour configurer un index composite :
+
+1. **Première colonne** : Ce sera la colonne la plus sélective. C'est-à-dire, celle qui donne le plus de résultats dans la requête. Par exemple, si vous cherchez des employés par département et salaire, la colonne `department_id` sera la première colonne. Si vous cherchez simplement par département, la colonne `department_id` sera la première colonne.
+
+2. **Deuxième colonne** : Si la première colonne est utilisée dans le `WHERE` clause, la deuxième colonne sera la deuxième colonne. Par exemple, si vous cherchez des employés par département et salaire, la colonne `salary` sera la deuxième colonne.
+
+3. **Troisième colonne** : Si la première et la deuxième colonnes sont utilisées dans le `WHERE` clause, la troisième colonne sera la troisième colonne. Par exemple, si vous cherchez des employés par département et salaire, la colonne `email` sera la troisième colonne.
+
+4. **Reste des colonnes** : Si aucune des colonnes précédentes ne sont utilisées dans le `WHERE` clause, alors elles seront utilisées dans le `JOIN` ou dans le `ORDER BY`. Elles seront placées après les colonnes précédentes.
+
+Pour illustrer, considérez ce qui suit :
+
+```sql
+CREATE INDEX idx_emp_dept_salary ON employees(department_id, salary, email);
+```
+
+Dans ce cas, `department_id` sera la première colonne, `salary` sera la deuxième colonne, et `email` sera la troisième colonne.
+
+Si vous avez une requête qui ne requiert aucune des colonnes précédentes, elles seront placées après les colonnes précédentes :
+
+```sql
+CREATE INDEX idx_emp_email ON employees(email);
+```
+
+Dans ce cas, `email` sera la dernière colonne.
+
+Il est important de noter que l'ordre des colonnes n'affecte pas la performance de la requête, mais plutôt la façon dont Oracle optimise les requêtes. Par exemple, un index composite peut être optimisé en utilisant une méthode appelée ""index-only scan"", qui est un type de scan d'index qui ne retourne pas de données, mais simplement une indication de la présence de la clé dans l'index. Cela peut être particulièrement utile lorsque la requête fait appel à une clé unique dans l'index.",,,,
 q18,holdout,in_scope,Quel type de jointure est souvent approprié pour de grandes tables et quelle ressource peut-il consommer ?,oracle_join_optimization.txt,answer_with_sources,oracle_join_optimization.txt,0.846601,"3. OPTIMISATIONS
 ✓ Index sur colonnes de jointure
 ✓ Statistiques à jour
 ✓ Petite table en premier (driving table)
 ✓ Filtrer AVANT join (WHERE)
 ✓ Éviter OR dans conditions JOIN
-EOF",,,,,
+EOF","La jointure appropriée pour grandes tables est généralement une jointure non-normale (N-N), comme une jointure de plusieurs colonnes (JOIN USING). Cela permet de fusionner des données provenant de plusieurs tables sans la nécessité d'une clé étrangère (FOREIGN KEY) spécifique.
+
+Ces jointures peuvent consommer beaucoup de ressources, notamment de mémoire et de temps d'exécution, principalement en raison de la complexité de la jointure et du nombre élevé de lignes à traiter. Pour optimiser cela, il est recommandé de :
+
+1. Indexer les colonnes de jointure dans les tables parentales.
+2. Utiliser les statistiques de base pour améliorer la performance des requêtes.
+3. Éviter les conditions WHERE trop spécifiques à la jointure, car elles peuvent consommer beaucoup de temps.
+4. Limiter les joins à la dernière étape du processus, si possible, pour éviter la création de tables temporelles.
+5. Utiliser des indexes partagés pour les tables parentales si elles sont très grandes.
+
+Il est également important de noter que certaines jointures peuvent nécessiter plus de ressources que d'autres, notamment les jointures N-N. Pour identifier les jointures qui consomment le plus de ressources, il peut être utile de recourir à des outils tels que la statistique d'évaluation de jointure (EXPLAIN PLAN) dans l'Oracle.",,,,
 q19,holdout,in_scope,Pourquoi éviter SELECT * dans une requête Oracle sur une grande table ?,oracle_optimization_basics.txt,answer_with_sources,recovery_procedures.txt | anomaly_patterns.txt | oracle_temp_tablespace.txt,0.880705 | 0.880702 | 0.876931,"# 3. Vérifier alert.log
 tail -100 $ORACLE_BASE/diag/rdbms/orcl/ORCL/trace/alert_ORCL.log
 
@@ -314,7 +820,13 @@ Limiter l'utilisation de DISTINCT
 
 Optimiser les jointures avec bons index
 
-Utiliser la pagination pour éviter les gros résultats",,,,,
+Utiliser la pagination pour éviter les gros résultats","En évitant de sélection tout le contenu d'une grande table (c'est-à-dire de faire `SELECT *`), vous réduisez le nombre de lignes que l'ensemble de votre application doit traiter. Cela peut entraîner des performances plus rapides, car Oracle n'a pas besoin de parcourir autant de données. 
+
+De plus, éviter de sélection tout le contenu d'une table peut être une mesure de sécurité. Si une table est sensible, elle pourrait contenir des informations sensibles ou des données protégées. En sélectionnant uniquement les colonnes nécessaires, vous limitez le risque de divulguer des informations potentiellement compromettantes.
+
+Enfin, éviter de sélection tout le contenu d'une table peut également améliorer la performance du système de stockage. Les serveurs de stockage doivent généralement traiter les requêtes qui sélectionnent la moins grande partie possible de données. Cela peut entraîner une meilleure utilisation des ressources et une meilleure performance globale du système.
+
+En résumé, éviter de sélection tout le contenu d'une grande table est une pratique utile pour améliorer la performance, la sécurité et la gestion des ressources.",,,,
 q21,holdout,in_scope,Quelle fonctionnalité SQL permet de calculer le rang des employés au sein de chaque département ?,query_rewriting_patterns.txt,answer_with_sources,query_rewriting_patterns.txt | oracle_index_tuning.txt | recovery_procedures.txt,0.863589 | 0.862275 | 0.841574,"### 1.1 Subquery Corrélée → JOIN
 ❌ SUBQUERY CORRÉLÉE (exécutée N fois):
 SELECT e.name, e.salary
@@ -363,7 +875,19 @@ RMAN> RECOVER TABLE hr.employees
 -- Résultat : Table employees_restored créée avec données
 ```
 
-**Processus RMAN :**",,,,,
+**Processus RMAN :**","La fonctionnalité SQL appropriée pour calculer le rang des employés au sein de chaque département est la fonction `RANK()`. Cette fonction fournit un rang pour chaque élément dans une liste, c'est-à-dire un rang qui commence à 1 et qui est incrémenté pour chaque élément unique dans la liste.
+
+Voici comment vous pouvez utiliser `RANK()` pour calculer le rang des employés :
+
+```sql
+SELECT e.name, e.salary, RANK() OVER (PARTITION BY d.department_id ORDER BY e.salary) as employee_rank
+FROM employees e
+JOIN departments d ON e.department_id = d.department_id;
+```
+
+Dans cet exemple, `RANK()` est appliqué à la clause `PARTITION BY d.department_id` pour chaque département, ce qui signifie que le rang est calculé pour chaque département séparément. La clause `ORDER BY e.salary` est utilisée pour ordonner les salaires dans chaque département avant de calculer le rang.
+
+Ce qui signifie que chaque employé dans un même département a le même rang, et que les employés dans les autres départements ont rangs plus élevés.",,,,
 q24,holdout,in_scope,Quelle différence existe entre une sauvegarde RMAN incrémentale différentielle et cumulative de niveau 1 ?,backup_strategies.txt,answer_with_sources,backup_strategies.txt,0.858783,"### C. INCREMENTAL LEVEL 1 (Sauvegarde Incrémentale)
 ```sql
 BACKUP INCREMENTAL LEVEL 1 DATABASE;
@@ -388,7 +912,25 @@ Avantages :
 
 Inconvénients :
 - Restore plus complexe (chaîne de backups)
-- Nécessite niveau 0 de base",,,,,
+- Nécessite niveau 0 de base","La différence entre une sauvegarde RMAN incrémentale différentielle (LEVEL 1) et une sauvegarde de niveau 0 cumulative est principalement dans la manière dont les données sont incluses dans la sauvegarde. 
+
+1. **Sauvegarde incrémentale différentielle (LEVEL 1) de niveau 1**:
+   - **Blocks modifiés depuis le dernier niveau 0 uniquement**: Cette méthode inclut uniquement les données qui ont été modifiées depuis le dernier niveau 0 de la sauvegarde. Cela signifie que la sauvegarde ne contient que les modifications apportées depuis le dernier niveau 0, ce qui est souvent plus rapide et moins coûteux que la sauvegarde complète.
+   - **Durée : 10-30% d'un full backup**: La durée de la sauvegarde est généralement plus courte que celle d'une sauvegarde complète, car elle se base uniquement sur les modifications.
+   - **Fréquence : Quotidienne ou horaire**: Cela signifie que cette méthode est généralement utilisée pour des sauvegardes quotidiennes ou horaires.
+   - **Taille : 5-20% de la base (selon activité)**: La taille de la sauvegarde est généralement plus petite que celle d'une sauvegarde complète, car elle ne contient que les modifications.
+   - **Avantages :** Rapide, économise stockage, réduit fenêtre de backup.
+   - **Inconvénients :** Restore plus complexe, nécessite niveau 0 de base.
+
+2. **Sauvegarde de niveau 0 cumulative**:
+   - **Blocks modifiés depuis le dernier niveau 0 uniquement**: Cette méthode inclut uniquement les données qui ont été modifiées depuis le dernier niveau 0 de la sauvegarde. Cela signifie que la sauvegarde ne contient que les modifications apportées depuis le dernier niveau 0, ce qui est souvent plus rapide et moins coûteux que la sauvegarde complète.
+   - **Durée : 10-30% d'un full backup**: La durée de la sauvegarde est généralement plus courte que celle d'une sauvegarde complète, car elle se base uniquement sur les modifications.
+   - **Fréquence : Quotidienne ou horaire**: Cela signifie que cette méthode est généralement utilisée pour des sauvegardes quotidiennes ou horaires.
+   - **Taille : 5-20% de la base (selon activité)**: La taille de la sauvegarde est généralement plus petite que celle d'une sauvegarde complète, car elle ne contient que les modifications.
+   - **Avantages :** Rapide, économise stockage, réduit fenêtre de backup.
+   - **Inconvénients :** Restore plus complexe, nécessite niveau 0 de base.
+
+En résumé, la différence entre une sauvegarde incrémentale différentielle de niveau 1 et une sauvegarde de niveau 0 cumulative est principalement dans la manière dont les données sont incluses dans la sauvegarde. L'incrémentale différentielle est plus rapide et moins coûteux, mais nécessite un niveau 0 de base. La sauvegarde de niveau 0 cumulative est plus complète mais nécessite un niveau 0 de base pour fonctionner.",,,,
 q25,holdout,in_scope,Que représente la règle de sauvegarde 3-2-1 ?,backup_strategies.txt,answer_with_sources,backup_strategies.txt | general_oracle.txt,0.856957 | 0.843342,"6. RÈGLE 3-2-1 DE SAUVEGARDE
 Standard industrie pour protection données :
 
@@ -423,7 +965,23 @@ Exemple :
 
 **Types :**
 - Complète : tous les fichiers (base fermée)
-- Partielle : espace de tables ou fichier (base ouverte/fermée)",,,,,
+- Partielle : espace de tables ou fichier (base ouverte/fermée)","La règle de sauvegarde 3-2-1 se réfère à une stratégie de sauvegarde d'un système de base de données (DB) Oracle. Voici comment chaque nombre dans le système représente une partie importante de cette stratégie :
+
+1. **3 copies** : Cela signifie que vous devez avoir 3 copies de vos données. Les copies sont généralement :
+   - **Production** : La version actuelle de la base de données en cours d'utilisation.
+   - **Backup primaire** : Une copie de la base de données en production stockée sur un disque (disque local ou NAS).
+   - **Backup secondaire** : Une autre copie de la base de données en production stockée sur une autre plateforme (bande ou cloud).
+
+2. **2 supports différents** : Les copies de données doivent être stockées sur différents supports différents. Cela peut être :
+   - **Disque local/NAS** : Pour des copies plus rapides et plus fiables.
+   - **Bande ou cloud** : Pour une disponibilité plus importante et une flexibilité plus grande.
+
+3. **1 copie hors site** : Une copie de données hors du site de stockage principal est nécessaire pour une sécurité accrue et pour éviter les pannes d'Internet. Cela peut être :
+   - **Datacenter secondaire** : Une clé de stockage d'urgence.
+   - **Cloud AWS/Azure** : Un stockage distant et en ligne.
+   - **Coffre physique distant** : Un emplacement de stockage distant et physique.
+
+Cette règle est importante pour garantir la sécurité, la disponibilité et la disponibilité des données dans un environnement IT complexe, tout en minimisant la perte de données et en évitant les pannes d'Internet.",,,,
 q28,holdout,in_scope,Quelles sont les principales étapes RMAN pour restaurer une base après un crash complet ?,recovery_procedures.txt,answer_with_sources,backup_strategies.txt | recovery_procedures.txt | general_oracle.txt,0.878493 | 0.873694 | 0.872258,"# 1. Restore dans environnement isolé
 RMAN> RESTORE DATABASE PREVIEW;  # Vérifier disponibilité
 
@@ -507,7 +1065,35 @@ SELECT name, open_mode FROM v$database;
 **Real Application Clusters (RAC) :**
 - Partage de données entre instances
 - Load balancing
-- Failover transparent",,,,,
+- Failover transparent","Pour restaurer une base Oracle après un crash complet, voici les principales étapes à suivre :
+
+1. **Restauration du controlfile** : Avant de pouvoir restaurer la base, il est crucial de restaurer le fichier de contrôle. Cela peut se faire à partir d'un backup RMAN valide, ou en utilisant l'option de restauration sur un autre contrôlefile disponible.
+
+2. **Mise à jour des systèmes de fichiers** : Une fois le controlfile restauré, il est nécessaire de mettre à jour les systèmes de fichiers de la base de données pour qu'elles soient en phase avec le nouveau contrôlefile. Cela peut être effectué à l'aide de la commande `RECOVER DATABASE` en mode `NOARCHIVELOG`.
+
+3. **Restauration de la base** : La base de données peut être restaurée en mode `NOARCHIVELOG` (ou `ARCHIVELOG` selon les préférences) en utilisant la commande `RESTORE DATABASE`. Si le système de fichiers est en mode `ARCHIVELOG`, il est préférable de restaurer la base en mode `NOARCHIVELOG` pour éviter les erreurs de gestion des données.
+
+4. **Restauration des données** : Après avoir restauré la base, il est recommandé de restaurer les données dans des tablespaces qui ont des backups. Si le crash est complet, cela peut nécessiter la restauration de toutes les tablespaces.
+
+5. **Restauration des tablespaces** : Pour chaque tablespace, il est nécessaire de restaurer les données à partir de leur backup. Cela peut être effectué en utilisant la commande `RESTORE TABLESPACE` et en spécifiant le chemin vers le fichier de backup.
+
+6. **Restauration des données de contrôle** : Si le crash est complet, il est nécessaire de restaurer les données de contrôle (fichier de contrôle et fichiers de contrôle) pour que la base de données puisse être enregistrée correctement.
+
+7. **Restauration des archives logs** : Si le crash a été provoqué par une interruption de l'activité des archives logs, il est nécessaire de restaurer les archives logs pour que la base de données puisse être restaurée.
+
+8. **Restauration des systèmes de fichiers** : La dernière étape est de restaurer les systèmes de fichiers de la base de données. Cela peut être effectué en utilisant la commande `RECOVER DATABASE` en mode `NOARCHIVELOG` si le crash est complet.
+
+9. **Validation de la restauration** : Une fois toutes les restaurations terminées, il est recommandé de valider la restauration en effectuant une tentative de connexion à la base de données en mode `NOARCHIVELOG` et en vérifiant que toutes les tables et données sont restaurées correctement.
+
+10. **Activation de la base de données** : Après avoir validé la restauration, il est nécessaire d'activer la base de données en la faisant entrer en mode `ARCHIVELOG` si le système de fichiers est en mode `NOARCHIVELOG` (ou en mode `ARCHIVELOG` si le système de fichiers est en mode `ARCHIVELOG`).
+
+11. **Validation de la restauration en mode `ARCHIVELOG`** : Une fois la base de données activée, il est recommandé de valider la restauration en effectuant une tentative de connexion à la base de données en mode `ARCHIVELOG` et en vérifiant que toutes les tables et données sont restaurées correctement.
+
+12. **Validation de la restauration en mode `NOARCHIVELOG`** : Une fois la base de données activée, il est recommandé de valider la restauration en effectuant une tentative de connexion à la base de données en mode `NOARCHIVELOG` et en vérifiant que toutes les tables et données sont restaurées correctement.
+
+13. **Validation de la restauration en mode `ARCHIVELOG`** : Une fois la base de données activée, il est recommandé de valider la restauration en effectuant une tentative de connexion à la base de données en mode `ARCHIVELOG` et en vérifiant que toutes les tables et données sont restaurées correctement.
+
+Par exemple, si le crash a été provoqué par une interruption de l'activité des archives logs, il serait nécessaire de restaurer les archives logs, puis de restaurer les tablespaces, les données, les systèmes de fichiers, les contrôlefiles et les fichiers de contrôle.",,,,
 q29,holdout,in_scope,Que risque-t-on de perdre lorsqu'on effectue une récupération PITR à une heure cible ?,recovery_procedures.txt,answer_with_sources,recovery_procedures.txt | anomaly_patterns.txt | backup_strategies.txt,0.853329 | 0.846730 | 0.844304,"## Contexte
 Récupération à une date/heure spécifique pour :
 - Annuler transactions erronées (DELETE, UPDATE massif)
@@ -531,19 +1117,33 @@ Récupération à une date/heure spécifique pour :
 | 15min  | 1h     | Critique     | Incremental      | Quotidien      | 2h             | 15min        | 30j       | $$$$    |
 | 1h     | 4h     | Haute        | Incremental      | Hebdo          | Quotidien      | Horaire      | 14j       | $$$     |
 | 4h     | 8h     | Moyenne      | Differential     | Hebdo          | Quotidien      | 4h           | 7j        | $$      |
-| 24h    | 24h    | Faible       | Full             | Quotidien      | -              | Quotidien    | 3j        | $       |",,,,,
-off01,holdout,off_topic,Quelle recette simple permet de préparer une tarte aux pommes ?,,abstain,,,,,,,,
-off03,holdout,off_topic,Comment réussir une pâte à crêpes sans grumeaux ?,,abstain,,,,,,,,
-off04,holdout,off_topic,Quel fromage choisir pour préparer une fondue savoyarde ?,,abstain,,,,,,,,
-off05,holdout,off_topic,Quelles épices utiliser dans un curry de légumes ?,,abstain,,,,,,,,
-off06,holdout,off_topic,Qui a remporté la dernière Coupe du monde de football ?,,abstain,,,,,,,,
-off07,holdout,off_topic,Quelles sont les règles principales du tennis en double ?,,abstain,,,,,,,,
-off09,holdout,off_topic,Combien de joueurs composent une équipe de basketball sur le terrain ?,,abstain,,,,,,,,
-off11,holdout,off_topic,Quels musées peut-on visiter à Florence en un week-end ?,,abstain,,,,,,,,
-off14,holdout,off_topic,Quelles plages sont accessibles en famille en Bretagne ?,,abstain,,,,,,,,
-off19,holdout,off_topic,Comment fonctionne la photosynthèse chez les plantes ?,,abstain,,,,,,,,
-off22,holdout,off_topic,Quels instruments entend-on dans un orchestre symphonique ?,,abstain,,,,,,,,
-off23,holdout,off_topic,Qui a composé les Quatre Saisons ?,,abstain,,,,,,,,
-off25,holdout,off_topic,Comment enlever une tache de café sur un vêtement blanc ?,,abstain,,,,,,,,
-off26,holdout,off_topic,Quelle peinture convient à un mur de salle de bains ?,,abstain,,,,,,,,
-off29,holdout,off_topic,Comment organiser un petit balcon pour y cultiver des herbes aromatiques ?,,abstain,,,,,,,,
+| 24h    | 24h    | Faible       | Full             | Quotidien      | -              | Quotidien    | 3j        | $       |","Quand vous effectuez une récupération point d'archive (PITR) à une heure spécifique, il est important de comprendre les risques potentiels. Les principales pertes potentielles sont :
+
+1. **Transactions et opérations non-commitées** : Les opérations qui ont été effectuées depuis la dernière récupération point d'archive (PITR) mais qui n'ont pas encore été commit. Ces transactions peuvent être perdues si la récupération ne peut pas être effectuée correctement.
+
+2. **Détails de transaction non commitées** : Si une transaction est en cours lors de la récupération, elle peut être terminée en cours de route. Si la transaction est terminée avant la récupération, les modifications apportées à la table seront perdues. Si la transaction est terminée après la récupération, les modifications apportées à la table seront conservées.
+
+3. **Accès à la table non disponible** : Si une table est en cours d'opération (INSERT, UPDATE, DELETE) lors de la récupération, les modifications apportées à la table seront perdues. 
+
+4. **Récupération de données non disponibles** : Si une table est en cours d'opération (INSERT, UPDATE, DELETE) lors de la récupération, les données qui ont été ajoutées, modifiées ou supprimées pendant la récupération peuvent être perdues.
+
+5. **Récupération de données non disponibles** : Si une table est en cours d'opération (INSERT, UPDATE, DELETE) lors de la récupération, les données qui ont été ajoutées, modifiées ou supprimées pendant la récupération peuvent être perdues.
+
+6. **Récupération de données non disponibles** : Si une table est en cours d'opération (INSERT, UPDATE, DELETE) lors de la récupération, les données qui ont été ajoutées, modifiées ou supprimées pendant la récupération peuvent être perdues.
+
+Il est donc crucial de vérifier l'état des tableaux avant de commencer la récupération et de prendre des mesures pour minimiser ces risques, comme effectuer des backups réguliers et des tests de récupération pour vérifier que les systèmes fonctionnent correctement.",,,,
+off01,holdout,off_topic,Quelle recette simple permet de préparer une tarte aux pommes ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off03,holdout,off_topic,Comment réussir une pâte à crêpes sans grumeaux ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off04,holdout,off_topic,Quel fromage choisir pour préparer une fondue savoyarde ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off05,holdout,off_topic,Quelles épices utiliser dans un curry de légumes ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off06,holdout,off_topic,Qui a remporté la dernière Coupe du monde de football ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off07,holdout,off_topic,Quelles sont les règles principales du tennis en double ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off09,holdout,off_topic,Combien de joueurs composent une équipe de basketball sur le terrain ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off11,holdout,off_topic,Quels musées peut-on visiter à Florence en un week-end ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off14,holdout,off_topic,Quelles plages sont accessibles en famille en Bretagne ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off19,holdout,off_topic,Comment fonctionne la photosynthèse chez les plantes ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off22,holdout,off_topic,Quels instruments entend-on dans un orchestre symphonique ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off23,holdout,off_topic,Qui a composé les Quatre Saisons ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off25,holdout,off_topic,Comment enlever une tache de café sur un vêtement blanc ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off26,holdout,off_topic,Quelle peinture convient à un mur de salle de bains ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
+off29,holdout,off_topic,Comment organiser un petit balcon pour y cultiver des herbes aromatiques ?,,abstain,,,,Je ne sais pas : le contexte documentaire ne suffit pas pour répondre.,,,,
